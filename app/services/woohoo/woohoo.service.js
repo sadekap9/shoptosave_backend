@@ -98,10 +98,10 @@ export const getWoohooOrderStatus = async (bearerToken, orderId) => {
 };
 
 /**
- * Get order details by reference number (refno)
+ * Get order status by reference number (refno)
  */
 export const getWoohooOrderByRefNo = async (bearerToken, refno) => {
-    const url = `${BASE_URL}/v3/order?refno=${refno}`;
+    const url = `${BASE_URL}/v3/order/${refno}/status`;
     const headers = getWoohooHeaders('GET', url, null, bearerToken);
     const response = await axios.get(url, { headers, timeout: 30000 });
     return response.data;
