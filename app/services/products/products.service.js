@@ -402,7 +402,9 @@ export const syncProductBySkuService = async (skuInput) => {
             };
         }
 
-        const url = `${process.env.WOOHOO_API_BASE_URL}/v3/catalog/products/${sku}`;
+        const rawBaseUrl = (process.env.WOOHOO_API_BASE_URL || 'https://sandbox.woohoo.in/rest').replace(/\/+$/, '');
+        const baseUrl = rawBaseUrl.endsWith('/rest') ? rawBaseUrl : `${rawBaseUrl}/rest`;
+        const url = `${baseUrl}/v3/catalog/products/${sku}`;
         const headers = getWoohooHeaders('GET', url, null, token);
 
         try {

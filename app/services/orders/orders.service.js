@@ -459,7 +459,7 @@ export const getOrderById = async (userId, orderId) => {
     // Trigger on-demand activation resolution if pending
     if (order.status === 0 || order.status === 1 || (order.status === 4 && order.failure_reason?.toLowerCase().includes('timeout'))) {
         await processConditionalOrderActivation(orderId).catch(err => logger.error(`[Order System] Order #${orderId} on-demand resolution error:`, err.message));
-        
+
         // Re-fetch order status after resolution attempt
         const [[refetched]] = await pool.query(
             `SELECT gco.status, gco.activation_status, gco.created_at, gco.woohoo_reference_no, gco.woohoo_reference_no AS reference_id,
@@ -1143,7 +1143,7 @@ export const resolvePendingOrdersService = async () => {
                 const ageInMinutes = (Date.now() - createdAtTime) / (60 * 1000);
                 if (ageInMinutes > 15 && order.status !== 4 && order.status !== 5 && order.status !== 2) {
                     logger.warn(`[Cron Resolver] Order #${order.id} unresolvable after 15m (${ageInMinutes.toFixed(1)}m old). Marking as FAILED and processing refund if applicable.`);
-                    
+
                     await runInTransaction(async (connection) => {
                         // Lock order row to prevent race conditions across concurrent cron runs
                         const [[lockedOrder]] = await connection.query(
@@ -1310,7 +1310,7 @@ export const sendOrderCompletionEmailByOrderId = async (orderId) => {
         // Run independent queries in parallel using Promise.all per AGENTS.md performance guidelines
         const [[userRes], [cardInfoRes], [cardItems]] = await Promise.all([
             pool.query('SELECT name, email FROM user_master WHERE id = ?', [orderRow.user_id]),
-            orderRow.gift_card_id 
+            orderRow.gift_card_id
                 ? pool.query('SELECT gift_card_name, brand_name, tnc_link, things_to_note, redeem_steps, description FROM gift_cards WHERE id = ?', [orderRow.gift_card_id])
                 : Promise.resolve([[]]),
             pool.query(

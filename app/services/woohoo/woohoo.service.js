@@ -2,7 +2,14 @@ import axios from 'axios';
 import { getWoohooHeaders } from '../../helpers/woohoo.helper.js';
 import logger from '../../utils/logger.js';
 
-const BASE_URL = process.env.WOOHOO_API_BASE_URL; // e.g. https://sandbox.woohoo.in/rest
+const getBaseUrl = () => {
+    let url = process.env.WOOHOO_API_BASE_URL || 'https://sandbox.woohoo.in/rest';
+    url = url.replace(/\/+$/, '');
+    if (!url.endsWith('/rest')) {
+        url += '/rest';
+    }
+    return url;
+};
 const AUTH_URL = process.env.WOOHOO_AUTH_URL;       // https://sandbox.woohoo.in/oauth2/verify
 const TOKEN_URL = process.env.WOOHOO_TOKEN_URL;     // https://sandbox.woohoo.in/oauth2/token
 
@@ -45,7 +52,7 @@ export const generateBearerToken = async (authorizationCode) => {
  * Get all categories from Woohoo
  */
 export const getWoohooCategories = async (bearerToken) => {
-    const url = `${BASE_URL}/v3/catalog/categories`;
+    const url = `${getBaseUrl()}/v3/catalog/categories`;
     const headers = getWoohooHeaders('GET', url, null, bearerToken);
     const response = await axios.get(url, { headers, timeout: 30000 });
     return response.data;
@@ -55,7 +62,7 @@ export const getWoohooCategories = async (bearerToken) => {
  * Get products by category ID from Woohoo
  */
 export const getWoohooProductsByCategory = async (bearerToken, categoryId, offset, limit) => {
-    let url = `${BASE_URL}/v3/catalog/categories/${categoryId}/products`;
+    let url = `${getBaseUrl()}/v3/catalog/categories/${categoryId}/products`;
     const params = [];
     if (offset !== undefined) params.push(`offset=${offset}`);
     if (limit !== undefined) params.push(`limit=${limit}`);
@@ -71,7 +78,7 @@ export const getWoohooProductsByCategory = async (bearerToken, categoryId, offse
  * Get a single product by SKU from Woohoo
  */
 export const getWoohooProduct = async (bearerToken, sku) => {
-    const url = `${BASE_URL}/v3/catalog/products/${sku}`;
+    const url = `${getBaseUrl()}/v3/catalog/products/${sku}`;
     const headers = getWoohooHeaders('GET', url, null, bearerToken);
     const response = await axios.get(url, { headers, timeout: 30000 });
     return response.data;
@@ -81,7 +88,7 @@ export const getWoohooProduct = async (bearerToken, sku) => {
  * Place an order on Woohoo
  */
 export const placeWoohooOrder = async (bearerToken, orderPayload) => {
-    const url = `${BASE_URL}/v3/order`;
+    const url = `${getBaseUrl()}/v3/order`;
     const headers = getWoohooHeaders('POST', url, orderPayload, bearerToken);
     const response = await axios.post(url, orderPayload, { headers, timeout: 10000 });
     return response.data;
@@ -91,7 +98,7 @@ export const placeWoohooOrder = async (bearerToken, orderPayload) => {
  * Get order status by order ID
  */
 export const getWoohooOrderStatus = async (bearerToken, orderId) => {
-    const url = `${BASE_URL}/v3/order/${orderId}/status`;
+    const url = `${getBaseUrl()}/v3/order/${orderId}/status`;
     const headers = getWoohooHeaders('GET', url, null, bearerToken);
     const response = await axios.get(url, { headers, timeout: 30000 });
     return response.data;
@@ -101,7 +108,7 @@ export const getWoohooOrderStatus = async (bearerToken, orderId) => {
  * Get order status by reference number (refno)
  */
 export const getWoohooOrderByRefNo = async (bearerToken, refno) => {
-    const url = `${BASE_URL}/v3/order/${refno}/status`;
+    const url = `${getBaseUrl()}/v3/order/${refno}/status`;
     const headers = getWoohooHeaders('GET', url, null, bearerToken);
     const response = await axios.get(url, { headers, timeout: 30000 });
     return response.data;
@@ -111,8 +118,9 @@ export const getWoohooOrderByRefNo = async (bearerToken, refno) => {
  * Get activated cards for an order
  */
 export const getActivatedCards = async (bearerToken, orderId, offset = 0, limit = 10) => {
-    const url = `${BASE_URL}/v3/order/${orderId}/cards?offset=${offset}&limit=${limit}`;
+    const url = `${getBaseUrl()}/v3/order/${orderId}/cards?offset=${offset}&limit=${limit}`;
     const headers = getWoohooHeaders('GET', url, null, bearerToken);
+    
     const response = await axios.get(url, { headers, timeout: 30000 });
     return response.data;
 };
@@ -121,7 +129,7 @@ export const getActivatedCards = async (bearerToken, orderId, offset = 0, limit 
  * Get order details by order ID
  */
 export const getWoohooOrderDetails = async (bearerToken, orderId) => {
-    const url = `${BASE_URL}/v3/order/${orderId}`;
+    const url = `${getBaseUrl()}/v3/order/${orderId}`;
     const headers = getWoohooHeaders('GET', url, null, bearerToken);
     const response = await axios.get(url, { headers, timeout: 30000 });
     return response.data;
@@ -133,7 +141,7 @@ export const getWoohooOrderDetails = async (bearerToken, orderId) => {
  * Check card balance
  */
 export const getWoohooCardBalance = async (bearerToken, cardNumber) => {
-    const url = `${BASE_URL}/v3/balance`;
+    const url = `${getBaseUrl()}/v3/balance`;
     const payload = { cardNumber };
     const headers = getWoohooHeaders('POST', url, payload, bearerToken);
     const response = await axios.post(url, payload, { headers, timeout: 30000 });
@@ -146,7 +154,7 @@ export const getWoohooCardBalance = async (bearerToken, cardNumber) => {
  * Resend gift cards for an order
  */
 export const resendWoohooCards = async (bearerToken, orderId, cards) => {
-    const url = `${BASE_URL}/v3/order/${orderId}/resend`;
+    const url = `${getBaseUrl()}/v3/order/${orderId}/resend`;
     const payload = { cards };
     const headers = getWoohooHeaders('POST', url, payload, bearerToken);
     const response = await axios.post(url, payload, { headers, timeout: 30000 });

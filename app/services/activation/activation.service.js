@@ -98,7 +98,7 @@ export const processConditionalOrderActivation = async (orderId) => {
         itemsCount = card_count || 0;
 
         // ─── VALIDATE 10 ACTIVATION ELIGIBILITY CONDITIONS ─────────────────────────
-        
+
         // Condition 1: Order exists in DB
         const cond1 = !!lockedOrder.id;
 
@@ -106,12 +106,12 @@ export const processConditionalOrderActivation = async (orderId) => {
         const cond2 = !!lockedOrder.customer_id;
 
         // Condition 3: Order is in required state (PENDING=0, PROCESSING=1, COMPLETE=2, or FAILED due to initial API timeout)
-        const isTimeoutFailed = lockedOrder.status === GIFT_CARD_ORDER_STATUS.FAILED && 
-                               (lockedOrder.failure_reason?.toLowerCase().includes('timeout') || lockedOrder.failure_reason?.toLowerCase().includes('unsuccessful'));
-        const cond3 = lockedOrder.status === GIFT_CARD_ORDER_STATUS.PENDING || 
-                      lockedOrder.status === GIFT_CARD_ORDER_STATUS.PROCESSING || 
-                      lockedOrder.status === GIFT_CARD_ORDER_STATUS.COMPLETE ||
-                      isTimeoutFailed;
+        const isTimeoutFailed = lockedOrder.status === GIFT_CARD_ORDER_STATUS.FAILED &&
+            (lockedOrder.failure_reason?.toLowerCase().includes('timeout') || lockedOrder.failure_reason?.toLowerCase().includes('unsuccessful'));
+        const cond3 = lockedOrder.status === GIFT_CARD_ORDER_STATUS.PENDING ||
+            lockedOrder.status === GIFT_CARD_ORDER_STATUS.PROCESSING ||
+            lockedOrder.status === GIFT_CARD_ORDER_STATUS.COMPLETE ||
+            isTimeoutFailed;
 
         // Condition 4: Spend API / order processing was successful or refno present
         const cond4 = !!(lockedOrder.woohoo_order_id || lockedOrder.woohoo_reference_no);
@@ -128,7 +128,7 @@ export const processConditionalOrderActivation = async (orderId) => {
 
         // Condition 8: Order is NOT cancelled or refunded
         const cond8 = lockedOrder.status !== GIFT_CARD_ORDER_STATUS.CANCELLED &&
-                      lockedOrder.status !== GIFT_CARD_ORDER_STATUS.REFUNDED;
+            lockedOrder.status !== GIFT_CARD_ORDER_STATUS.REFUNDED;
 
         // Condition 9: Activation API has NOT already been successfully called
         const cond9 = !lockedOrder.activation_reference && !isAlreadyActivated;
@@ -185,7 +185,7 @@ export const processConditionalOrderActivation = async (orderId) => {
 
     // ─── EXECUTE RECONCILIATION & ORDER STATUS CHECK ───────────────────────────
     logger.info(`[Activation Flow] Reconciliation started for Order #${orderId} (Ref: ${lockedOrder.woohoo_reference_no})`);
-    
+
     try {
         let bearerToken;
         const provider = lockedOrder.gc_api_provider === API_PROVIDER.WOOHOO2 ? API_PROVIDER.WOOHOO2 : API_PROVIDER.WOOHOO;
@@ -213,14 +213,14 @@ export const processConditionalOrderActivation = async (orderId) => {
 
         const refOrderData = unpackWoohooOrderData(refRes);
         woohooOrderId = refOrderData?.orderId || refOrderData?.order_id || refOrderData?.id || refRes?.orderId || lockedOrder.woohoo_order_id;
-        
+
         if (woohooOrderId && woohooOrderId !== lockedOrder.woohoo_reference_no && woohooOrderId !== lockedOrder.woohoo_order_id) {
             await pool.query('UPDATE gift_card_orders SET woohoo_order_id = ? WHERE id = ?', [woohooOrderId, orderId]);
         }
 
         const cardsFromRef = extractCardsFromWoohooResponse(refRes);
         const refStatus = (refOrderData?.status || refOrderData?.orderStatus || refOrderData?.state || refRes?.status || '').toLowerCase();
-        
+
         logger.info(`[Activation Flow] Order Status API response for Order #${orderId}: status = '${refStatus || 'UNKNOWN'}', Woohoo Order ID = '${woohooOrderId || 'N/A'}'`);
 
         const isStatusComplete = refStatus === 'complete' || refStatus === 'success' || refStatus === 'completed' || cardsFromRef.length > 0;
@@ -230,7 +230,7 @@ export const processConditionalOrderActivation = async (orderId) => {
         if (isStatusComplete) {
             // ONLY NOW trigger Activated Cards API / card activation logic
             logger.info(`[Activation Flow] Decision: Order Status is COMPLETED for Order #${orderId}. Reason: Verified status '${refStatus || 'COMPLETED'}' from Order Status API.`);
-            
+
             let cardRes = null;
             const targetId = woohooOrderId || lockedOrder.woohoo_reference_no;
 
@@ -252,7 +252,7 @@ export const processConditionalOrderActivation = async (orderId) => {
 
             const cardsFromCardRes = extractCardsFromWoohooResponse(cardRes);
             const allExtractedCards = [...cardsFromRef, ...cardsFromCardRes];
-            
+
             // Deduplicate cards
             const extractedCards = [];
             const seenCardKeys = new Set();
@@ -264,7 +264,7 @@ export const processConditionalOrderActivation = async (orderId) => {
             }
 
             const activationRef = cardRes?.orderId || refRes?.orderId || cardRes?.referenceNo || refRes?.referenceNo || `ACT_${orderId}_${Date.now()}`;
-            
+
             await runInTransaction(async (conn) => {
                 // Update order to COMPLETE (2) & ACTIVATED (2)
                 await conn.query(
@@ -377,7 +377,7 @@ export const processConditionalOrderActivation = async (orderId) => {
     } catch (apiErr) {
         const errorMsg = apiErr.response?.data?.message || apiErr.message || 'Activation API exception';
         logger.error(`[Activation Flow] Activation API exception for Order #${orderId}:`, errorMsg);
-        
+
         await pool.query(
             `UPDATE gift_card_orders 
              SET activation_status = ?,

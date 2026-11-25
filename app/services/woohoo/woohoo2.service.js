@@ -2,7 +2,13 @@ import axios from 'axios';
 import { getWoohooHeaders } from '../../helpers/woohoo.helper.js';
 import logger from '../../utils/logger.js';
 
-const getBaseUrl = () => process.env.WOOHOO2_API_BASE_URL || 'https://sandbox.woohoo.in/rest';
+const getBaseUrl = () => {
+    let url = (process.env.WOOHOO2_API_BASE_URL || 'https://sandbox.woohoo.in/rest').replace(/\/+$/, '');
+    if (!url.endsWith('/rest')) {
+        url += '/rest';
+    }
+    return url;
+};
 const getAuthUrl = () => process.env.WOOHOO2_AUTH_URL || 'https://sandbox.woohoo.in/oauth2/verify';
 const getTokenUrl = () => process.env.WOOHOO2_TOKEN_URL || 'https://sandbox.woohoo.in/oauth2/token';
 

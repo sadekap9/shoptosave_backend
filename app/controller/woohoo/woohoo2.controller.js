@@ -4,13 +4,17 @@ import pool from '../../config/dbConfig.js';
 import logger from '../../utils/logger.js';
 import { saveProductsToDB } from '../../services/products/products.service.js';
 
-// Helper to extract Woohoo2 token from Authorization header
+// Helper to extract Woohoo2 token from Authorization header or fallback to system token
 const extractToken = async (req) => {
     const authHeader = req.headers.authorization;
     if (authHeader && authHeader.startsWith('Bearer ')) {
-        return authHeader.split(' ')[1];
+        const token = authHeader.split(' ')[1];
+        // If it's not an internal Shop2Save JWT (3 parts separated by dots), treat as Woohoo token
+        if (token && token.split('.').length !== 3) {
+            return token;
+        }
     }
-    return '';
+    return await getWoohoo2Token();
 };
 
 // ─── AUTHENTICATION ────────────────────────────────────────────────────────────

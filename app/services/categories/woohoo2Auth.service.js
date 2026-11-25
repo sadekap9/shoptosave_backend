@@ -44,10 +44,11 @@ const fetchNewWoohoo2Token = async () => {
     }
 
     let expiryTime;
-    if (tokenRes.data.expires_in) {
-        const expiresInSeconds = parseInt(tokenRes.data.expires_in, 10);
+    const rawExpiresIn = tokenRes.data.expires_in || tokenRes.data.expiresIn;
+    if (rawExpiresIn) {
+        const expiresInSeconds = parseInt(rawExpiresIn, 10);
         expiryTime = new Date(Date.now() + expiresInSeconds * 1000).toISOString();
-        logger.info(`[Woohoo2 Auth] Using expires_in from response: ${expiresInSeconds} seconds (${expiryTime})`);
+        logger.info(`[Woohoo2 Auth] Using expiresIn from response: ${expiresInSeconds} seconds (${expiryTime})`);
     } else if (tokenRes.data.expiresAt) {
         expiryTime = new Date(tokenRes.data.expiresAt).toISOString();
         logger.info(`[Woohoo2 Auth] Using expiresAt from response: ${expiryTime}`);
