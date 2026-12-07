@@ -50,7 +50,7 @@ export const getGiftCardsService = async (filters = {}) => {
         }
         
         const countParams = [...params];
-        const sanitized = sanitizePaginationParams(page, limit);
+        const sanitized = sanitizePaginationParams(page, limit, 20);
         
         querySql += ` ORDER BY gc.id DESC LIMIT ? OFFSET ?`;
         const dataParams = [...params, sanitized.limit, sanitized.offset];

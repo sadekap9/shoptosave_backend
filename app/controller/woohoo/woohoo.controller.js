@@ -513,7 +513,7 @@ export const getSyncedProductsList = async (req, res) => {
     try {
         const { page, limit } = req.query;
         const [[{ total }]] = await pool.query('SELECT COUNT(*) AS total FROM woohoo_products WHERE status = 1');
-        const sanitized = sanitizePaginationParams(page, limit);
+        const sanitized = sanitizePaginationParams(page, limit, 20);
 
         const [products] = await pool.query(
             'SELECT id, product_name AS name, sku FROM woohoo_products WHERE status = 1 ORDER BY product_name ASC LIMIT ? OFFSET ?',

@@ -28,7 +28,7 @@ export const getAdminStoreCategoriesService = async (page, limit, filters = {}) 
 
         const whereSql = whereClauses.length > 0 ? ` WHERE ${whereClauses.join(' AND ')}` : '';
 
-        const sanitized = sanitizePaginationParams(page, limit);
+        const sanitized = sanitizePaginationParams(page, limit, 20);
         const selectParams = [...queryParams, sanitized.limit, sanitized.offset];
         
         // Execute count and list queries in parallel
@@ -59,7 +59,7 @@ export const getAdminStoreCategoriesService = async (page, limit, filters = {}) 
  */
 export const getPublicStoreCategoriesService = async (page, limit) => {
     try {
-        const sanitized = sanitizePaginationParams(page, limit);
+        const sanitized = sanitizePaginationParams(page, limit, 20);
         const [totalResult, rowsResult] = await Promise.all([
             pool.query('SELECT COUNT(*) AS total FROM categories WHERE status = 1'),
             pool.query(
