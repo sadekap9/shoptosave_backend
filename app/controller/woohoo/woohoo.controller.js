@@ -1,7 +1,7 @@
 import * as woohooService from '../../services/woohoo/woohoo.service.js';
 import { getWoohooToken } from '../../services/categories/woohooAuth.service.js';
 import { saveCategoriesToDB, getCategoriesFromDB } from '../../services/categories/categories.service.js';
-import { saveProductsToDB } from '../../services/products/products.service.js';
+import { saveProductsToDB, findExistingSyncedProductBySku } from '../../services/products/products.service.js';
 import pool from '../../config/dbConfig.js';
 import logger from '../../utils/logger.js';
 import { sanitizePaginationParams, buildPagination } from '../../helpers/pagination.helper.js';
@@ -210,8 +210,20 @@ export const getProductsByCategory = async (req, res) => {
  */
 export const getProduct = async (req, res) => {
     try {
-        const bearerToken = await extractToken(req);
         const { sku } = req.params;
+        if (req.query.force !== 'true') {
+            const existingProduct = await findExistingSyncedProductBySku(sku);
+            if (existingProduct) {
+                return res.status(409).json({
+                    success: false,
+                    alreadyExists: true,
+                    message: `SKU "${existingProduct.sku}" is already synced`,
+                    result: existingProduct,
+                });
+            }
+        }
+
+        const bearerToken = await extractToken(req);
         const result = await woohooService.getWoohooProduct(bearerToken, sku);
 
         // Auto-save/sync fetched product details in woohoo_products table (background)

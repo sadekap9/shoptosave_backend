@@ -329,6 +329,19 @@ export const getProductsByCategoryFromDB = async (categoryId, page, limit) => {
 };
 
 /**
+ * Check if a SKU already exists in woohoo_products (case-insensitive)
+ */
+export const findExistingSyncedProductBySku = async (sku) => {
+    const normalizedSku = typeof sku === 'string' ? sku.trim() : '';
+    if (!normalizedSku) return null;
+    const [[row]] = await pool.query(
+        'SELECT id, sku, product_name FROM woohoo_products WHERE LOWER(sku) = LOWER(?) LIMIT 1',
+        [normalizedSku]
+    );
+    return row || null;
+};
+
+/**
  * Get product details by SKU
  */
 export const getProductBySkuFromDB = async (sku) => {
