@@ -47,6 +47,13 @@ async function getCompanyDetails() {
     }
 }
 
+const sanitizeCustomerErrorMessage = (msg) => {
+    if (!msg || typeof msg !== 'string') return 'Unable to process order right now';
+    return msg
+        .replace(/support@woohoo\.in/gi, 'support')
+        .replace(/\bwoohoo2?\b/gi, 'gift card provider');
+};
+
 /**
  * Generate a fresh and unique reference number for Woohoo order tracking
  */
@@ -783,8 +790,8 @@ export const placeGiftCardOrderFlow = async (userId, payload) => {
         );
 
         throw {
-            message: `Woohoo provider order failed: ${errorMsg}. Money was not debited.`,
-            code: 'WOOHOO_FAILED',
+            message: `Order failed: ${sanitizeCustomerErrorMessage(errorMsg)}. Money was not debited.`,
+            code: 'ORDER_FAILED',
             statusCode: 424
         };
     }
@@ -847,8 +854,8 @@ export const placeGiftCardOrderFlow = async (userId, payload) => {
         );
 
         throw {
-            message: `Woohoo provider order failed: ${errorReason}. Money was not debited.`,
-            code: 'WOOHOO_FAILED',
+            message: `Order failed: ${sanitizeCustomerErrorMessage(errorReason)}. Money was not debited.`,
+            code: 'ORDER_FAILED',
             statusCode: 424
         };
     }
@@ -878,8 +885,8 @@ export const placeGiftCardOrderFlow = async (userId, payload) => {
         );
 
         throw {
-            message: `Woohoo provider order failed: ${errorReason}. Money was not debited.`,
-            code: 'WOOHOO_FAILED',
+            message: `Order failed: ${sanitizeCustomerErrorMessage(errorReason)}. Money was not debited.`,
+            code: 'ORDER_FAILED',
             statusCode: 424
         };
     }

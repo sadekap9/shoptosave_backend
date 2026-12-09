@@ -113,10 +113,14 @@ export const placeGiftCardOrder = async (req, res) => {
 
         const statusCode = error.statusCode || 500;
         const errorCode = error.code || 'ORDER_ERROR';
+        const rawMessage = error.message || 'Internal server error during order placement';
+        const safeMessage = typeof rawMessage === 'string'
+            ? rawMessage.replace(/support@woohoo\.in/gi, 'support').replace(/\bwoohoo2?\b/gi, 'gift card provider')
+            : 'Internal server error during order placement';
         return res.status(statusCode).json({
             success: false,
             code: errorCode,
-            errors: [{ message: error.message || 'Internal server error during order placement', code: errorCode }],
+            errors: [{ message: safeMessage, code: errorCode }],
             result: {}
         });
     }

@@ -29,8 +29,8 @@ router.post('/login-pin', loginBlocker, loginLimiter, validate(loginPinSchema), 
 // Admin / Sub-Admin Register
 router.post('/admin/register', validate(adminRegisterSchema), authController.adminRegister);
 
-// Admin / Sub-Admin Login
-router.post('/admin/login', loginBlocker, loginLimiter, validate(adminLoginSchema), authController.adminLogin);
+// Admin / Sub-Admin Login (no rate limiting on admin routes)
+router.post('/admin/login', validate(adminLoginSchema), authController.adminLogin);
 
 // Logout (Authenticated)
 router.post('/logout', authMiddleware, authController.logOut);
