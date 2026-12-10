@@ -99,7 +99,7 @@ router.patch(
 router.delete(
     '/delete/:id',
     authenticate,
-    authorizeRole([1]), // Super Admin only
+    authorizeRole([1, 2]),
     validateParams(giftCardIdParamSchema),
     deleteGiftCard
 );
