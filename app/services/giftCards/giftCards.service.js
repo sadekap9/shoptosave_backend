@@ -696,9 +696,8 @@ export const getClientGiftCardsService = async (filters = {}) => {
         }
 
         if (search) {
-            // Indexes: gc.gift_card_name, gc.sku, and s.store_name indexes are utilized with trailing wildcard LIKE search
             whereClauses.push('(gc.gift_card_name LIKE ? OR gc.sku LIKE ? OR s.store_name LIKE ?)');
-            const searchPattern = `${search}%`;
+            const searchPattern = `%${search}%`;
             params.push(searchPattern, searchPattern, searchPattern);
         }
 
@@ -1184,11 +1183,19 @@ export const getGiftCardsByCategoriesService = async () => {
  */
 export const getGiftCardsByCategoryIdService = async (categoryId) => {
     try {
-        const [rows] = await pool.query(`
-            SELECT id, gift_card_image
-            FROM gift_cards 
-            WHERE category_id = ? AND status = 1
-        `, [categoryId]);
+        const isAllCategories = String(categoryId || '').trim().toLowerCase() === 'all';
+        const [rows] = isAllCategories
+            ? await pool.query(`
+                SELECT id, gift_card_image
+                FROM gift_cards 
+                WHERE status = 1
+                ORDER BY id DESC
+            `)
+            : await pool.query(`
+                SELECT id, gift_card_image
+                FROM gift_cards 
+                WHERE category_id = ? AND status = 1
+            `, [categoryId]);
 
         const giftCards = await Promise.all(
             rows.map(async (gc) => {

@@ -6,9 +6,9 @@ import { createSubAdminSchema, updateSubAdminSchema } from '../validations/subAd
 
 const router = express.Router();
 
-// Apply authMiddleware and restrict to ADMIN only (role 1) for all sub-admin management routes
+// Apply authMiddleware and allow Admin (1) and Sub-Admin (2) for sub-admin management routes
 router.use(authMiddleware);
-router.use(authorizeRole([1]));
+router.use(authorizeRole([1, 2]));
 
 // Add Sub-Admin
 router.post('/add', validate(createSubAdminSchema), subAdminController.addSubAdmin);
