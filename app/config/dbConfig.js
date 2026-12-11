@@ -41,6 +41,23 @@ pool.getConnection()
             await addColumnIfNotExist('approved_at', 'DATETIME NULL');
             await addColumnIfNotExist('rejected_by', 'INT NULL');
             await addColumnIfNotExist('rejected_at', 'DATETIME NULL');
+
+            // Auto-migration for multi-category gift card mapping table
+            await pool.query(`
+                CREATE TABLE IF NOT EXISTS gift_card_categories (
+                    id INT AUTO_INCREMENT PRIMARY KEY,
+                    gift_card_id INT NOT NULL,
+                    category_id INT NOT NULL,
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE KEY uniq_gc_cat (gift_card_id, category_id),
+                    KEY idx_gcc_category (category_id),
+                    KEY idx_gcc_gift_card (gift_card_id)
+                )
+            `);
+            await pool.query(`
+                INSERT IGNORE INTO gift_card_categories (gift_card_id, category_id)
+                SELECT id, category_id FROM gift_cards WHERE category_id IS NOT NULL
+            `);
         } catch (migError) {
             logger.error('Error running migrations', { error: migError.message });
         }

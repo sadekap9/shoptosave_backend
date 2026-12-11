@@ -16,6 +16,53 @@ const toTinyInt = (val) => {
     return 0;
 };
 
+const parseCategoryIds = (category_id, category_ids) => {
+    const rawList = [];
+    if (category_ids !== undefined && category_ids !== null && category_ids !== '') {
+        if (Array.isArray(category_ids)) {
+            rawList.push(...category_ids);
+        } else if (typeof category_ids === 'string') {
+            const trimmed = category_ids.trim();
+            if (trimmed.startsWith('[')) {
+                try {
+                    const parsed = JSON.parse(trimmed);
+                    if (Array.isArray(parsed)) rawList.push(...parsed);
+                } catch {
+                    rawList.push(...trimmed.split(','));
+                }
+            } else {
+                rawList.push(...trimmed.split(','));
+            }
+        } else {
+            rawList.push(category_ids);
+        }
+    }
+    if (rawList.length === 0 && category_id !== undefined && category_id !== null && category_id !== '') {
+        rawList.push(category_id);
+    }
+
+    const seen = new Set();
+    const result = [];
+    for (const item of rawList) {
+        const num = Number(String(item ?? '').trim());
+        if (Number.isInteger(num) && num > 0 && !seen.has(num)) {
+            seen.add(num);
+            result.push(num);
+        }
+    }
+    return result;
+};
+
+const syncGiftCardCategories = async (connOrPool, giftCardId, categoryIds) => {
+    if (!giftCardId || !Array.isArray(categoryIds) || categoryIds.length === 0) return;
+    await connOrPool.query('DELETE FROM gift_card_categories WHERE gift_card_id = ?', [giftCardId]);
+    const values = categoryIds.map((catId) => [giftCardId, catId]);
+    await connOrPool.query(
+        'INSERT IGNORE INTO gift_card_categories (gift_card_id, category_id) VALUES ?',
+        [values]
+    );
+};
+
 /**
  * Fetch all gift cards (with store and grouped image details)
  */
@@ -73,9 +120,28 @@ export const getGiftCardsService = async (filters = {}) => {
             };
         }
 
-        // ─── Fetch best active offer for each gift card ─────────────────────
+        // ─── Fetch mapped categories & best active offer for each gift card ─────
         // Priority: card-specific (gift_card_id match) > store-specific
         const gcIds = giftCards.map(gc => gc.id);
+
+        const [mappedCategoriesRows] = await pool.query(`
+            SELECT gcc.gift_card_id, c.id AS category_id, c.category_name
+            FROM gift_card_categories gcc
+            INNER JOIN categories c ON c.id = gcc.category_id
+            WHERE gcc.gift_card_id IN (?)
+            ORDER BY gcc.id ASC
+        `, [gcIds]);
+
+        const gcCategoryMap = {};
+        mappedCategoriesRows.forEach(row => {
+            if (!gcCategoryMap[row.gift_card_id]) {
+                gcCategoryMap[row.gift_card_id] = { ids: [], names: [] };
+            }
+            if (!gcCategoryMap[row.gift_card_id].ids.includes(row.category_id)) {
+                gcCategoryMap[row.gift_card_id].ids.push(row.category_id);
+                gcCategoryMap[row.gift_card_id].names.push(row.category_name);
+            }
+        });
 
         const [allOffers] = await pool.query(`
             SELECT 
@@ -158,22 +224,32 @@ export const getGiftCardsService = async (filters = {}) => {
         };
 
         if (shortResponse) {
-            const sanitizedData = giftCards.map(gc => ({
-                id: gc.id,
-                category_id: gc.category_id,
-                store_id: gc.store_id,
-                sku: gc.sku,
-                gift_card_name: gc.gift_card_name,
-                product_type: gc.product_type,
-                min_denomination: gc.min_denomination,
-                max_denomination: gc.max_denomination,
-                validity: gc.validity,
-                giftcard_image: gc.gift_card_image || null,
-                store_name: gc.store_name,
-                category_name: gc.category_name,
-                status: gc.status,
-                ...attachOfferFields(gc)
-            }));
+            const sanitizedData = giftCards.map(gc => {
+                const mapped = gcCategoryMap[gc.id];
+                const categoryIds = mapped && mapped.ids.length > 0
+                    ? mapped.ids
+                    : (gc.category_id ? [gc.category_id] : []);
+                const categoryNames = mapped && mapped.names.length > 0
+                    ? mapped.names.join(', ')
+                    : gc.category_name;
+                return {
+                    id: gc.id,
+                    category_id: gc.category_id,
+                    category_ids: categoryIds,
+                    store_id: gc.store_id,
+                    sku: gc.sku,
+                    gift_card_name: gc.gift_card_name,
+                    product_type: gc.product_type,
+                    min_denomination: gc.min_denomination,
+                    max_denomination: gc.max_denomination,
+                    validity: gc.validity,
+                    giftcard_image: gc.gift_card_image || null,
+                    store_name: gc.store_name,
+                    category_name: categoryNames,
+                    status: gc.status,
+                    ...attachOfferFields(gc)
+                };
+            });
             return {
                 success: true,
                 statusCode: 200,
@@ -266,6 +342,7 @@ export const createGiftCardService = async (data) => {
         store_id,
         sku,
         category_id,
+        category_ids,
         status,
         sort_order,
         home_page_visibility,
@@ -285,15 +362,25 @@ export const createGiftCardService = async (data) => {
         };
     }
 
-    // Verify Category exists
-    const [[categoryRecord]] = await pool.query('SELECT id FROM categories WHERE id = ?', [category_id]);
-    if (!categoryRecord) {
+    // Parse & verify all Categories exist
+    const resolvedCategoryIds = parseCategoryIds(category_id, category_ids);
+    if (resolvedCategoryIds.length === 0) {
+        return {
+            success: false,
+            statusCode: 400,
+            message: 'At least one valid Category ID is required'
+        };
+    }
+
+    const [categoryRecords] = await pool.query('SELECT id FROM categories WHERE id IN (?)', [resolvedCategoryIds]);
+    if (categoryRecords.length !== resolvedCategoryIds.length) {
         return {
             success: false,
             statusCode: 404,
-            message: 'Category not found'
+            message: 'One or more Categories not found'
         };
     }
+    const primaryCategoryId = resolvedCategoryIds[0];
 
 
 
@@ -412,8 +499,9 @@ export const createGiftCardService = async (data) => {
                 // Reactivate and update instead of throwing unique constraint error
                 await pool.query(
                     'UPDATE gift_cards SET store_id = ?, category_id = ?, status = 1, api_provider = ?, gift_card_image = COALESCE(?, gift_card_image) WHERE id = ?',
-                    [store_id, category_id, apiProvider, data.giftcard_image || null, existingSku.id]
+                    [store_id, primaryCategoryId, apiProvider, data.giftcard_image || null, existingSku.id]
                 );
+                await syncGiftCardCategories(pool, existingSku.id, resolvedCategoryIds);
                 return {
                     success: true,
                     statusCode: 200,
@@ -501,7 +589,7 @@ export const createGiftCardService = async (data) => {
         const insertData = {
             store_id,
             sku: sku.trim(),
-            category_id,
+            category_id: primaryCategoryId,
             woohoo_product_id,
             gift_card_name,
             brand_name,
@@ -540,6 +628,7 @@ export const createGiftCardService = async (data) => {
         );
 
         const giftCardId = result.insertId;
+        await syncGiftCardCategories(connection, giftCardId, resolvedCategoryIds);
 
         // Auto-fill Images
         const imagesToInsert = [];
@@ -603,10 +692,30 @@ export const updateGiftCardService = async (id, body) => {
     const dbColumns = columns.map(c => c.Field);
 
     const updateData = {};
-    
+    let resolvedCategoryIds = null;
+
+    if (body.category_ids !== undefined || body.category_id !== undefined) {
+        resolvedCategoryIds = parseCategoryIds(body.category_id, body.category_ids);
+        if (resolvedCategoryIds.length === 0) {
+            return {
+                success: false,
+                statusCode: 400,
+                message: 'At least one valid Category ID is required'
+            };
+        }
+        const [categoryRecords] = await pool.query('SELECT id FROM categories WHERE id IN (?)', [resolvedCategoryIds]);
+        if (categoryRecords.length !== resolvedCategoryIds.length) {
+            return {
+                success: false,
+                statusCode: 404,
+                message: 'One or more Categories not found'
+            };
+        }
+        updateData.category_id = resolvedCategoryIds[0];
+    }
+
     if (body.store_id !== undefined) updateData.store_id = Number(body.store_id);
     if (body.sku !== undefined) updateData.sku = body.sku.trim();
-    if (body.category_id !== undefined) updateData.category_id = Number(body.category_id);
     if (body.status !== undefined) updateData.status = toTinyInt(body.status);
     if (body.giftcard_image !== undefined) updateData.gift_card_image = body.giftcard_image;
 
@@ -620,11 +729,15 @@ export const updateGiftCardService = async (id, body) => {
         await pool.query(`UPDATE gift_cards SET ${setSql} WHERE id = ?`, valuesToUpdate);
     }
 
+    if (resolvedCategoryIds) {
+        await syncGiftCardCategories(pool, Number(id), resolvedCategoryIds);
+    }
+
     return {
         success: true,
         statusCode: 200,
         message: 'Gift card updated successfully',
-        data: { id: parseInt(id), ...updateData }
+        data: { id: parseInt(id), ...updateData, ...(resolvedCategoryIds ? { category_ids: resolvedCategoryIds } : {}) }
     };
 };
 
@@ -647,8 +760,9 @@ export const deleteGiftCardService = async (id) => {
             };
         }
 
-        // Hard delete: remove associated images then the gift card itself
+        // Hard delete: remove associated images, category mappings, then the gift card itself
         await connection.query('DELETE FROM gift_card_images WHERE gift_card_id = ?', [id]);
+        await connection.query('DELETE FROM gift_card_categories WHERE gift_card_id = ?', [id]);
         await connection.query('DELETE FROM gift_cards WHERE id = ?', [id]);
 
         await connection.commit();
@@ -691,8 +805,9 @@ export const getClientGiftCardsService = async (filters = {}) => {
         }
 
         if (category_id) {
-            whereClauses.push('gc.category_id = ?');
-            params.push(parseInt(category_id));
+            whereClauses.push('(EXISTS (SELECT 1 FROM gift_card_categories gcc WHERE gcc.gift_card_id = gc.id AND gcc.category_id = ?) OR gc.category_id = ?)');
+            const parsedCat = parseInt(category_id);
+            params.push(parsedCat, parsedCat);
         }
 
         if (search) {
@@ -1192,10 +1307,11 @@ export const getGiftCardsByCategoryIdService = async (categoryId) => {
                 ORDER BY id DESC
             `)
             : await pool.query(`
-                SELECT id, gift_card_image
-                FROM gift_cards 
-                WHERE category_id = ? AND status = 1
-            `, [categoryId]);
+                SELECT DISTINCT gc.id, gc.gift_card_image
+                FROM gift_cards gc
+                LEFT JOIN gift_card_categories gcc ON gcc.gift_card_id = gc.id
+                WHERE gc.status = 1 AND (gcc.category_id = ? OR gc.category_id = ?)
+            `, [categoryId, categoryId]);
 
         const giftCards = await Promise.all(
             rows.map(async (gc) => {
