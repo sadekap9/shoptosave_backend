@@ -895,28 +895,44 @@ export const getClientGiftCardsService = async (filters = {}) => {
             }
         });
 
-        giftCards.forEach(gc => {
-            const grouped = imageMap[gc.id] || { mobile_images: [], desktop_images: [] };
-            gc.mobile_images = grouped.mobile_images;
-            gc.desktop_images = grouped.desktop_images;
+        await Promise.all(
+            giftCards.map(async (gc) => {
+                const grouped = imageMap[gc.id] || { mobile_images: [], desktop_images: [] };
+                gc.mobile_images = grouped.mobile_images;
+                gc.desktop_images = grouped.desktop_images;
 
-            // Parse discount percentage
-            let pct = 0;
-            if (gc.discounts) {
-                try {
-                    const parsed = typeof gc.discounts === 'string' ? JSON.parse(gc.discounts) : gc.discounts;
-                    if (Array.isArray(parsed) && parsed.length > 0) {
-                        const firstVal = parsed[0].value || parsed[0].discount || parsed[0].percentage;
-                        if (firstVal !== undefined) {
-                            pct = parseFloat(firstVal) || 0;
-                        }
-                    }
-                } catch (e) {
-                    // ignore
+                const applicableOffer = await getApplicableOffer(gc.id);
+                if (applicableOffer) {
+                    const valNum = parseFloat(applicableOffer.value) || 0;
+                    const offerTypeNum = Number(applicableOffer.offer_type) || 1;
+                    gc.offer_type = offerTypeNum;
+                    gc.discount_percentage = valNum;
+                    gc.display_text = offerTypeNum === OFFER_TYPE.INSTANT_DISCOUNT
+                        ? `${valNum}% OFF`
+                        : `${valNum}% Cashback`;
+                    return;
                 }
-            }
-            gc.discount_percentage = pct;
-        });
+
+                // Fallback: parse discount percentage from discounts JSON
+                let pct = 0;
+                if (gc.discounts) {
+                    try {
+                        const parsed = typeof gc.discounts === 'string' ? JSON.parse(gc.discounts) : gc.discounts;
+                        if (Array.isArray(parsed) && parsed.length > 0) {
+                            const firstVal = parsed[0].value || parsed[0].discount || parsed[0].percentage;
+                            if (firstVal !== undefined) {
+                                pct = parseFloat(firstVal) || 0;
+                            }
+                        }
+                    } catch (e) {
+                        // ignore
+                    }
+                }
+                gc.discount_percentage = pct;
+                gc.offer_type = pct > 0 ? OFFER_TYPE.INSTANT_DISCOUNT : null;
+                gc.display_text = pct > 0 ? `${pct}% OFF` : null;
+            })
+        );
 
         return {
             success: true,
