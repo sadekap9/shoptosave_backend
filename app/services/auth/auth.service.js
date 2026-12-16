@@ -130,7 +130,16 @@ export const startAuthService = async (data) => {
         if (users.length > 0 && users[0].pin !== null && users[0].pin !== '') {
             // Existing user
             const user = users[0];
-            if (user.is_active === 0) {
+            if (Number(user.pin_locked) === 1 || (lockoutInfo && lockoutInfo.locked)) {
+            return {
+                success: false,
+                statusCode: 403,
+                code: 'PIN_BLOCKED_OTP_REQUIRED',
+                message: 'PIN login is blocked due to 3 incorrect attempts. Please verify OTP to restore access.'
+            };
+        }
+
+        if (user.is_active === 0) {
                 return {
                     success: false,
                     statusCode: 403,
@@ -241,6 +250,15 @@ export const verifyOTPService = async (data, meta) => {
 
         const user = users[0];
 
+        if (Number(user.pin_locked) === 1 || (lockoutInfo && lockoutInfo.locked)) {
+            return {
+                success: false,
+                statusCode: 403,
+                code: 'PIN_BLOCKED_OTP_REQUIRED',
+                message: 'PIN login is blocked due to 3 incorrect attempts. Please verify OTP to restore access.'
+            };
+        }
+
         if (user.is_active === 0) {
             return {
                 success: false,
@@ -295,9 +313,18 @@ export const verifyOTPService = async (data, meta) => {
             }
         }
 
-        // Clean up OTP from cache and DB upon successful verification
+        // Clean up OTP from cache and DB upon successful verification, and restore PIN access if blocked
         secureOtpCache.delete(normalizedPhone);
+        pinAttemptsCache.delete(normalizedPhone);
         await executeQuery('UPDATE user_master SET otp = NULL WHERE id = ?', [user.id]);
+        try {
+            await executeQuery(
+                'UPDATE user_master SET pin_failed_attempts = 0, pin_locked = 0, pin_locked_at = NULL WHERE id = ?',
+                [user.id]
+            );
+        } catch (_) {
+            // Ignore if DB columns not yet migrated
+        }
 
         // Set OTP verification success state in cache (valid for 15 minutes)
         otpVerificationSuccessCache.set(normalizedPhone, Date.now() + 15 * 60 * 1000);
@@ -360,6 +387,15 @@ export const createPinService = async (data, meta) => {
         }
 
         const user = users[0];
+
+        if (Number(user.pin_locked) === 1 || (lockoutInfo && lockoutInfo.locked)) {
+            return {
+                success: false,
+                statusCode: 403,
+                code: 'PIN_BLOCKED_OTP_REQUIRED',
+                message: 'PIN login is blocked due to 3 incorrect attempts. Please verify OTP to restore access.'
+            };
+        }
 
         if (user.is_active === 0) {
             return {
@@ -462,6 +498,15 @@ export const loginPinService = async (data, meta) => {
 
         const user = users[0];
 
+        if (Number(user.pin_locked) === 1 || (lockoutInfo && lockoutInfo.locked)) {
+            return {
+                success: false,
+                statusCode: 403,
+                code: 'PIN_BLOCKED_OTP_REQUIRED',
+                message: 'PIN login is blocked due to 3 incorrect attempts. Please verify OTP to restore access.'
+            };
+        }
+
         if (user.is_active === 0) {
             return {
                 success: false,
@@ -471,27 +516,56 @@ export const loginPinService = async (data, meta) => {
         }
 
         if (!user.pin || user.pin !== pin) {
-            let current = lockoutInfo || { attempts: 0, lockoutUntil: 0 };
-            current.attempts += 1;
-            if (current.attempts >= 5) {
-                current.lockoutUntil = Date.now() + 15 * 60 * 1000;
+            let current = lockoutInfo || { attempts: 0, lockoutUntil: 0, locked: false };
+            current.attempts = Math.max(current.attempts, Number(user.pin_failed_attempts || 0)) + 1;
+            if (current.attempts >= 3) {
+                current.locked = true;
+                current.lockoutUntil = Date.now() + 24 * 60 * 60 * 1000;
                 pinAttemptsCache.set(normalizedPhone, current);
+                try {
+                    await executeQuery(
+                        'UPDATE user_master SET pin_failed_attempts = ?, pin_locked = 1, pin_locked_at = NOW() WHERE id = ?',
+                        [current.attempts, user.id]
+                    );
+                } catch (_) {
+                    // Fallback to in-memory cache if DB columns not yet migrated
+                }
                 return {
                     success: false,
-                    statusCode: 400,
-                    message: 'Too many invalid PIN attempts. Account locked for 15 minutes.'
+                    statusCode: 403,
+                    code: 'PIN_BLOCKED_OTP_REQUIRED',
+                    message: 'PIN login blocked after 3 incorrect attempts. Please verify OTP to restore access.'
                 };
             } else {
                 pinAttemptsCache.set(normalizedPhone, current);
+                try {
+                    await executeQuery(
+                        'UPDATE user_master SET pin_failed_attempts = ? WHERE id = ?',
+                        [current.attempts, user.id]
+                    );
+                } catch (_) {
+                    // Fallback to in-memory cache if DB columns not yet migrated
+                }
+                const remaining = 3 - current.attempts;
                 return {
                     success: false,
                     statusCode: 400,
-                    message: 'Invalid PIN'
+                    message: `Invalid PIN. ${remaining} attempt${remaining === 1 ? '' : 's'} remaining before PIN login is blocked.`
                 };
             }
         }
 
         pinAttemptsCache.delete(normalizedPhone);
+        try {
+            if (user.pin_failed_attempts > 0 || user.pin_locked) {
+                await executeQuery(
+                    'UPDATE user_master SET pin_failed_attempts = 0, pin_locked = 0, pin_locked_at = NULL WHERE id = ?',
+                    [user.id]
+                );
+            }
+        } catch (_) {
+            // Ignore if DB columns not yet migrated
+        }
 
         const accessToken = jwt.sign(
             { id: user.id, phone: user.phone, role: user.role, email: user.email || '' },
@@ -801,6 +875,15 @@ export const adminLoginService = async (data, meta) => {
         }
 
         // Active check
+        if (Number(user.pin_locked) === 1 || (lockoutInfo && lockoutInfo.locked)) {
+            return {
+                success: false,
+                statusCode: 403,
+                code: 'PIN_BLOCKED_OTP_REQUIRED',
+                message: 'PIN login is blocked due to 3 incorrect attempts. Please verify OTP to restore access.'
+            };
+        }
+
         if (user.is_active === 0) {
             return {
                 success: false,
@@ -1045,8 +1128,19 @@ export const verifyForgotPinOTPService = async (data) => {
             }
         }
 
-        // Clean up OTP from cache
+        // Clean up OTP from cache and restore PIN access if blocked
         secureOtpCache.delete(cacheKey);
+        if (user?.phone) {
+            pinAttemptsCache.delete(normalizePhone(user.phone));
+        }
+        try {
+            await executeQuery(
+                'UPDATE user_master SET pin_failed_attempts = 0, pin_locked = 0, pin_locked_at = NULL WHERE id = ?',
+                [user.id]
+            );
+        } catch (_) {
+            // Ignore if DB columns not yet migrated
+        }
 
         // Store verification state (expires in 15 minutes)
         forgotPinSuccessCache.set(`reset-${queryValue}`, Date.now() + 15 * 60 * 1000);
@@ -1122,6 +1216,15 @@ export const resetPinService = async (data, meta) => {
         }
 
         const user = users[0];
+        if (Number(user.pin_locked) === 1 || (lockoutInfo && lockoutInfo.locked)) {
+            return {
+                success: false,
+                statusCode: 403,
+                code: 'PIN_BLOCKED_OTP_REQUIRED',
+                message: 'PIN login is blocked due to 3 incorrect attempts. Please verify OTP to restore access.'
+            };
+        }
+
         if (user.is_active === 0) {
             return {
                 success: false,

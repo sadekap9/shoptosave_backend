@@ -2,6 +2,7 @@ import pool, { runInTransaction } from '../../config/dbConfig.js';
 import { getWoohooToken, refreshWoohooToken } from '../categories/woohooAuth.service.js';
 import { placeWoohooOrder, getWoohooOrderByRefNo } from '../woohoo/woohoo.service.js';
 import { creditWallet, getOrCreateWallet, generateWalletTxnNo } from '../wallets/wallets.service.js';
+import { assertWalletDailyOtpVerified } from '../wallets/walletDailyOtp.service.js';
 import { buildWoohooPayload } from '../../helpers/woohoo.helper.js';
 import logger from '../../utils/logger.js';
 import { placeGiftCardOrder } from '../giftCards/giftCards.service.js';
@@ -672,10 +673,11 @@ export const placeGiftCardOrderFlow = async (userId, payload) => {
         }
     }
 
-    // Pre-flight wallet check
+    // Pre-flight wallet check + daily OTP gate (> ₹5,000)
     if (paymentTypeInt === GIFT_CARD_ORDER_PAYMENT_TYPE.WALLET_ONLY || paymentTypeInt === GIFT_CARD_ORDER_PAYMENT_TYPE.SPLIT_PAYMENT) {
         const wallet = await getOrCreateWallet(userId);
         const availBalance = parseFloat(wallet.balance) || 0;
+        await assertWalletDailyOtpVerified(userId, availBalance);
         if (paymentTypeInt === GIFT_CARD_ORDER_PAYMENT_TYPE.WALLET_ONLY && availBalance < payableAmount) {
             throw {
                 message: `Insufficient wallet balance. Required: ₹${payableAmount.toFixed(2)}, Available: ₹${availBalance.toFixed(2)}`,

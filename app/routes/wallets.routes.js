@@ -2,7 +2,7 @@ import express from 'express';
 import * as walletsController from '../controller/wallets/wallets.controller.js';
 import authMiddleware, { authorizeRole } from '../middlewares/verifyMiddleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
-import { requestTopupSchema } from '../validations/wallet.validation.js';
+import { requestTopupSchema, verifyDailyOtpSchema } from '../validations/wallet.validation.js';
 
 const router = express.Router();
 
@@ -61,5 +61,23 @@ router.get(
  * Query params: ?page=1&limit=10
  */
 router.get('/transactions', authMiddleware, walletsController.getTransactionHistory);
+
+/**
+ * GET /api/v1/wallets/security-status
+ * Check dynamic daily wallet OTP requirement (> ₹5,000) for authenticated user
+ */
+router.get('/security-status', authMiddleware, walletsController.getSecurityStatus);
+
+/**
+ * POST /api/v1/wallets/daily-otp/send
+ * Send daily wallet OTP to registered mobile number
+ */
+router.post('/daily-otp/send', authMiddleware, walletsController.sendDailyOtp);
+
+/**
+ * POST /api/v1/wallets/daily-otp/verify
+ * Verify daily wallet OTP and authorize wallet usage for the current IST day
+ */
+router.post('/daily-otp/verify', authMiddleware, validate(verifyDailyOtpSchema), walletsController.verifyDailyOtp);
 
 export default router;

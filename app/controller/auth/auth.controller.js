@@ -105,6 +105,7 @@ export const adminRegister = async (req, res) => {
         if (!response.success) {
             return res.status(response.statusCode).json({
                 success: false,
+                ...(response.code ? { code: response.code } : {}),
                 errors: [{ message: response.message }],
                 result: {}
             });
@@ -146,6 +147,7 @@ export const adminLogin = async (req, res) => {
         if (!response.success) {
             return res.status(response.statusCode).json({
                 success: false,
+                ...(response.code ? { code: response.code } : {}),
                 errors: [{ message: response.message }],
                 result: {}
             });
@@ -187,6 +189,7 @@ export const createPin = async (req, res) => {
         if (!response.success) {
             return res.status(response.statusCode).json({
                 success: false,
+                ...(response.code ? { code: response.code } : {}),
                 errors: [{ message: response.message }],
                 result: {}
             });
@@ -229,6 +232,7 @@ export const loginPin = async (req, res) => {
         if (!response.success) {
             return res.status(response.statusCode).json({
                 success: false,
+                ...(response.code ? { code: response.code } : {}),
                 errors: [{ message: response.message }],
                 result: {}
             });
@@ -263,6 +267,7 @@ export const forgotPin = async (req, res) => {
         if (!response.success) {
             return res.status(response.statusCode).json({
                 success: false,
+                ...(response.code ? { code: response.code } : {}),
                 errors: [{ message: response.message }],
                 result: {}
             });
@@ -297,6 +302,7 @@ export const verifyForgotPinOTP = async (req, res) => {
         if (!response.success) {
             return res.status(response.statusCode).json({
                 success: false,
+                ...(response.code ? { code: response.code } : {}),
                 errors: [{ message: response.message }],
                 result: {}
             });
@@ -339,6 +345,7 @@ export const resetPin = async (req, res) => {
         if (!response.success) {
             return res.status(response.statusCode).json({
                 success: false,
+                ...(response.code ? { code: response.code } : {}),
                 errors: [{ message: response.message }],
                 result: {}
             });

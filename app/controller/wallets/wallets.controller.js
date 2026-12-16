@@ -1,4 +1,5 @@
 import * as walletsService from '../../services/wallets/wallets.service.js';
+import * as walletDailyOtpService from '../../services/wallets/walletDailyOtp.service.js';
 import logger from '../../utils/logger.js';
 
 /**
@@ -193,6 +194,87 @@ export const getTransactionHistory = async (req, res) => {
             success: false,
             error: 'Failed to retrieve transaction history',
             code: 'FETCH_FAILED'
+        });
+    }
+};
+
+export const getSecurityStatus = async (req, res) => {
+    try {
+        const userId = req.user.id;
+        const status = await walletDailyOtpService.getWalletSecurityStatusService(userId);
+        return res.status(200).json({
+            success: true,
+            errors: [],
+            result: {
+                message: 'Wallet security status fetched successfully',
+                data: status
+            }
+        });
+    } catch (error) {
+        logger.error('[Wallet Controller] getSecurityStatus failed', { error: error.message, stack: error.stack });
+        return res.status(500).json({
+            success: false,
+            errors: [{ message: error.message || 'Internal server error' }],
+            result: {}
+        });
+    }
+};
+
+export const sendDailyOtp = async (req, res) => {
+    try {
+        const userId = req.user.id;
+        const response = await walletDailyOtpService.sendWalletDailyOtpService(userId);
+        if (!response.success) {
+            return res.status(response.statusCode).json({
+                success: false,
+                errors: [{ message: response.message }],
+                result: {}
+            });
+        }
+        return res.status(response.statusCode).json({
+            success: true,
+            errors: [],
+            result: {
+                message: response.message,
+                data: response.data || {}
+            }
+        });
+    } catch (error) {
+        logger.error('[Wallet Controller] sendDailyOtp failed', { error: error.message, stack: error.stack });
+        return res.status(500).json({
+            success: false,
+            errors: [{ message: error.message || 'Internal server error' }],
+            result: {}
+        });
+    }
+};
+
+export const verifyDailyOtp = async (req, res) => {
+    try {
+        const userId = req.user.id;
+        const { otp } = req.validatedData || req.body;
+        const response = await walletDailyOtpService.verifyWalletDailyOtpService(userId, otp);
+        if (!response.success) {
+            return res.status(response.statusCode).json({
+                success: false,
+                errors: [{ message: response.message }],
+                result: {}
+            });
+        }
+        return res.status(response.statusCode).json({
+            success: true,
+            errors: [],
+            result: {
+                message: response.message,
+                data: response.data || {}
+            }
+        });
+    } catch (error) {
+        logger.error('[Wallet Controller] verifyDailyOtp failed', { error: error.message, stack: error.stack });
+        return res.status(500).json({
+            success: false,
+            errors: [{ message: error.message || 'Internal server error' }],
+            result: {}
         });
     }
 };

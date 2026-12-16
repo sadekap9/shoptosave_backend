@@ -20,3 +20,11 @@ export const approveTopupSchema = Joi.object({
     }),
     remarks: Joi.string().max(255).optional().allow('', null)
 });
+
+export const verifyDailyOtpSchema = Joi.object({
+    otp: Joi.string().trim().pattern(/^\d{4,6}$/).required().messages({
+        'any.required': 'OTP is required',
+        'string.empty': 'OTP is required',
+        'string.pattern.base': 'OTP must be a valid 4 to 6 digit code'
+    })
+});
