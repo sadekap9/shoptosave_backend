@@ -40,6 +40,10 @@ export const updateGiftCardSchema = Joi.object({
     sku: Joi.string().trim().max(100).optional().messages({
         'string.max': 'SKU cannot exceed 100 characters'
     }),
+    gift_card_name: Joi.string().trim().min(1).max(255).optional().messages({
+        'string.empty': 'Gift card name cannot be empty',
+        'string.max': 'Gift card name cannot exceed 255 characters'
+    }),
     category_id: Joi.number().integer().positive().optional().messages({
         'number.base': 'Category ID must be a number'
     }),

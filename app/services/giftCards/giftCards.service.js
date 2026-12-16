@@ -716,6 +716,9 @@ export const updateGiftCardService = async (id, body) => {
 
     if (body.store_id !== undefined) updateData.store_id = Number(body.store_id);
     if (body.sku !== undefined) updateData.sku = body.sku.trim();
+    if (body.gift_card_name !== undefined && body.gift_card_name !== null) {
+        updateData.gift_card_name = String(body.gift_card_name).trim();
+    }
     if (body.status !== undefined) updateData.status = toTinyInt(body.status);
     if (body.giftcard_image !== undefined) updateData.gift_card_image = body.giftcard_image;
 
