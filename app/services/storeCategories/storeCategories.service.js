@@ -35,7 +35,7 @@ export const getAdminStoreCategoriesService = async (page, limit, filters = {}) 
         const [totalResult, rowsResult] = await Promise.all([
             pool.query(`SELECT COUNT(*) AS total FROM categories${whereSql}`, queryParams),
             pool.query(
-                `SELECT id, category_name, logo, status, created_at, updated_at FROM categories${whereSql} ORDER BY id ASC LIMIT ? OFFSET ?`,
+                `SELECT id, category_name, logo, status, created_at, updated_at FROM categories${whereSql} ORDER BY category_name ASC LIMIT ? OFFSET ?`,
                 selectParams
             )
         ]);
@@ -63,7 +63,7 @@ export const getPublicStoreCategoriesService = async (page, limit) => {
         const [totalResult, rowsResult] = await Promise.all([
             pool.query('SELECT COUNT(*) AS total FROM categories WHERE status = 1'),
             pool.query(
-                'SELECT id, category_name, logo, status FROM categories WHERE status = 1 ORDER BY id DESC LIMIT ? OFFSET ?',
+                'SELECT id, category_name, logo, status FROM categories WHERE status = 1 ORDER BY category_name ASC LIMIT ? OFFSET ?',
                 [sanitized.limit, sanitized.offset]
             )
         ]);
