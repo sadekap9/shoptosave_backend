@@ -698,9 +698,18 @@ export const placeGiftCardOrderFlow = async (userId, payload) => {
         };
     }
 
-    if (!user?.email && effectiveEmail) {
+    const trimmedRecipName = typeof recipient_name === 'string' ? recipient_name.trim() : '';
+    const validRecipName = trimmedRecipName && trimmedRecipName.toLowerCase() !== 'customer' ? trimmedRecipName : '';
+
+    if ((!user?.email && effectiveEmail) || (!user?.name && validRecipName)) {
         try {
-            await pool.query('UPDATE user_master SET email = ? WHERE id = ?', [effectiveEmail, userId]);
+            await pool.query(
+                `UPDATE user_master
+                 SET email = COALESCE(NULLIF(email, ''), ?),
+                     name = COALESCE(NULLIF(name, ''), ?)
+                 WHERE id = ?`,
+                [effectiveEmail || null, validRecipName || null, userId]
+            );
         } catch (e) {
             // Silently ignore
         }
