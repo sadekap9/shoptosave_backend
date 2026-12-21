@@ -162,3 +162,20 @@ export const ACTIVATION_STATUS = {
     FAILED: 3,
     NOT_ELIGIBLE: 4
 };
+
+export const ADMIN_MENUS = [
+    { id: 1, key: 'dashboard', label: 'Dashboard' },
+    { id: 2, key: 'orders', label: 'Orders' },
+    { id: 3, key: 'sell-requests', label: 'Sell Gift Cards' },
+    { id: 4, key: 'users', label: 'User Accounts' },
+    { id: 5, key: 'sub-admins', label: 'Sub-Admins' },
+    { id: 6, key: 'disputes', label: 'Disputes' },
+    { id: 7, key: 'woohoo-sync', label: 'Sync Woohoo' },
+    { id: 8, key: 'categories', label: 'Categories' },
+    { id: 9, key: 'stores', label: 'Stores' },
+    { id: 10, key: 'gift-card-catalog', label: 'Gift Cards' },
+    { id: 11, key: 'banners', label: 'Promo Banners' },
+    { id: 12, key: 'coupons', label: 'Coupons' },
+    { id: 13, key: 'wallets', label: 'Wallets' },
+    { id: 14, key: 'cashback-earnings', label: 'Earnings Ledger' }
+];

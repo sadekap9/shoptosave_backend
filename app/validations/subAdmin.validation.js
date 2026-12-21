@@ -20,7 +20,7 @@ export const createSubAdminSchema = Joi.object({
     }),
     phone: Joi.string().max(15).min(10).optional(),
     is_active: Joi.number().valid(0, 1).optional(),
-    menu_access: Joi.array().items(Joi.string()).optional()
+    menu_access: Joi.array().items(Joi.alternatives().try(Joi.number().integer().positive(), Joi.string())).optional()
 });
 
 export const updateSubAdminSchema = Joi.object({
@@ -29,5 +29,5 @@ export const updateSubAdminSchema = Joi.object({
     password: Joi.string().min(6).max(255).optional(),
     phone: Joi.string().max(15).min(10).optional(),
     is_active: Joi.number().valid(0, 1).optional(),
-    menu_access: Joi.array().items(Joi.string()).optional()
+    menu_access: Joi.array().items(Joi.alternatives().try(Joi.number().integer().positive(), Joi.string())).optional()
 });

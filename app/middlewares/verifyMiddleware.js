@@ -1,5 +1,6 @@
 import jwt from 'jsonwebtoken';
 import { executeQuery } from '../config/dbConfig.js';
+import { ADMIN_MENUS } from '../config/constant/constant.js';
 import logger from '../utils/logger.js';
 
 /**
@@ -128,9 +129,17 @@ export const authorizeMenu = (menuKey) => {
             return next();
         }
 
-        // Role 2 (Sub Admin) checks the user's menuAccess list
+        // Role 2 (Sub Admin) checks the user's menuAccess list (supports menu ID or key)
         if (req.user.role === 2) {
-            if (req.user.menuAccess && req.user.menuAccess.includes(menuKey)) {
+            const targetMenu = ADMIN_MENUS.find((m) => m.key === menuKey || String(m.id) === String(menuKey));
+            const hasAccess = Array.isArray(req.user.menuAccess) && req.user.menuAccess.some((entry) => {
+                if (String(entry) === String(menuKey)) return true;
+                if (targetMenu && (Number(entry) === targetMenu.id || String(entry).toLowerCase() === targetMenu.label.toLowerCase())) {
+                    return true;
+                }
+                return false;
+            });
+            if (hasAccess) {
                 return next();
             }
             return res.status(403).json({
