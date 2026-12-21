@@ -50,15 +50,17 @@ export const addSubAdminService = async (data) => {
         const menuAccessJSON = menu_access ? JSON.stringify(menu_access) : null;
 
         // Insert user with role SUB_ADMIN (2)
+        const activeStatus = data.is_active !== undefined ? Number(data.is_active) : 1;
         const insertQuery = `
             INSERT INTO user_master (name, email, phone, password, role, is_active, menu_access)
-            VALUES (?, ?, ?, ?, 2, 1, ?)
+            VALUES (?, ?, ?, ?, 2, ?, ?)
         `;
         const result = await executeQuery(insertQuery, [
             name || null,
             normalizedEmail,
             normalizedPhone,
             hashedPassword,
+            activeStatus,
             menuAccessJSON
         ]);
 

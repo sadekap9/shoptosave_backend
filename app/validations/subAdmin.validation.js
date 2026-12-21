@@ -1,10 +1,10 @@
 import Joi from 'joi';
 
 export const createSubAdminSchema = Joi.object({
-    name: Joi.string().max(20).required().messages({
+    name: Joi.string().max(100).required().messages({
         'string.empty': 'Name is required',
         'any.required': 'Name is required',
-        'string.max': 'Name must be at most 20 characters long'
+        'string.max': 'Name must be at most 100 characters long'
     }),
     email: Joi.string().email().max(50).required().messages({
         'string.empty': 'Email is required',
@@ -19,6 +19,7 @@ export const createSubAdminSchema = Joi.object({
         'string.max': 'Password must be at most 255 characters long'
     }),
     phone: Joi.string().max(15).min(10).optional(),
+    is_active: Joi.number().valid(0, 1).optional(),
     menu_access: Joi.array().items(Joi.string()).optional()
 });
 
