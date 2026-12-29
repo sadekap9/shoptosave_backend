@@ -130,16 +130,7 @@ export const startAuthService = async (data) => {
         if (users.length > 0 && users[0].pin !== null && users[0].pin !== '') {
             // Existing user
             const user = users[0];
-            if (Number(user.pin_locked) === 1 || (lockoutInfo && lockoutInfo.locked)) {
-            return {
-                success: false,
-                statusCode: 403,
-                code: 'PIN_BLOCKED_OTP_REQUIRED',
-                message: 'PIN login is blocked due to 3 incorrect attempts. Please verify OTP to restore access.'
-            };
-        }
-
-        if (user.is_active === 0) {
+            if (user.is_active === 0) {
                 return {
                     success: false,
                     statusCode: 403,
@@ -249,15 +240,6 @@ export const verifyOTPService = async (data, meta) => {
         }
 
         const user = users[0];
-
-        if (Number(user.pin_locked) === 1 || (lockoutInfo && lockoutInfo.locked)) {
-            return {
-                success: false,
-                statusCode: 403,
-                code: 'PIN_BLOCKED_OTP_REQUIRED',
-                message: 'PIN login is blocked due to 3 incorrect attempts. Please verify OTP to restore access.'
-            };
-        }
 
         if (user.is_active === 0) {
             return {
@@ -387,15 +369,6 @@ export const createPinService = async (data, meta) => {
         }
 
         const user = users[0];
-
-        if (Number(user.pin_locked) === 1 || (lockoutInfo && lockoutInfo.locked)) {
-            return {
-                success: false,
-                statusCode: 403,
-                code: 'PIN_BLOCKED_OTP_REQUIRED',
-                message: 'PIN login is blocked due to 3 incorrect attempts. Please verify OTP to restore access.'
-            };
-        }
 
         if (user.is_active === 0) {
             return {
@@ -875,15 +848,6 @@ export const adminLoginService = async (data, meta) => {
         }
 
         // Active check
-        if (Number(user.pin_locked) === 1 || (lockoutInfo && lockoutInfo.locked)) {
-            return {
-                success: false,
-                statusCode: 403,
-                code: 'PIN_BLOCKED_OTP_REQUIRED',
-                message: 'PIN login is blocked due to 3 incorrect attempts. Please verify OTP to restore access.'
-            };
-        }
-
         if (user.is_active === 0) {
             return {
                 success: false,
@@ -1216,15 +1180,6 @@ export const resetPinService = async (data, meta) => {
         }
 
         const user = users[0];
-        if (Number(user.pin_locked) === 1 || (lockoutInfo && lockoutInfo.locked)) {
-            return {
-                success: false,
-                statusCode: 403,
-                code: 'PIN_BLOCKED_OTP_REQUIRED',
-                message: 'PIN login is blocked due to 3 incorrect attempts. Please verify OTP to restore access.'
-            };
-        }
-
         if (user.is_active === 0) {
             return {
                 success: false,
