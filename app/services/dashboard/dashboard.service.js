@@ -61,7 +61,7 @@ const getTrendingGiftCards = async () => {
 };
 
 /**
- * Fetch 6 highest discount gift cards
+ * Fetch 10 highest discount gift cards
  */
 const getTopDiscountedGiftCards = async () => {
     const [rows] = await pool.query(`
@@ -98,7 +98,7 @@ const getTopDiscountedGiftCards = async () => {
     return cardsWithOffers
         .filter((c) => c.discount_percentage > 0)
         .sort((a, b) => b.discount_percentage - a.discount_percentage || b.id - a.id)
-        .slice(0, 6);
+        .slice(0, 10);
 };
 
 /**
