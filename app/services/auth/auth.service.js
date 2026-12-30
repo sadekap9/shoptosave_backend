@@ -1002,6 +1002,15 @@ export const forgotPinService = async (data) => {
             createdAt: Date.now()
         });
 
+        // Persist OTP in DB as fallback across worker restarts / cluster instances
+        if (targetUser?.id) {
+            try {
+                await executeQuery('UPDATE user_master SET otp = ? WHERE id = ?', [otp, targetUser.id]);
+            } catch (_) {
+                // Non-fatal fallback
+            }
+        }
+
         // Dispatch via the selected channel
         if (channel === 'mobile') {
             await sendSMS(
@@ -1063,63 +1072,78 @@ export const verifyForgotPinOTPService = async (data) => {
             queryValue = normalizePhone(identifier);
         }
 
+        const users = isEmail
+            ? await executeQuery('SELECT id, phone, otp FROM user_master WHERE email = ?', [queryValue])
+            : await executeQuery('SELECT id, phone, otp FROM user_master WHERE phone = ?', [queryValue]);
+        const user = users.length > 0 ? users[0] : null;
+
         // Bypass user existence check on verification to allow any email/mobile to verify OTP successfully
         const cacheKey = `forgot-${queryValue}`;
         const cachedOtp = secureOtpCache.get(cacheKey);
         const isDummy = (isEmail && queryValue === 'dummy@shoptosave.in' && otp === '123456') || (!isEmail && queryValue === DUMMY_USER.PHONE && otp === '123456');
 
         if (!isDummy) {
-            if (!cachedOtp || Date.now() > cachedOtp.expiresAt) {
+            if (!cachedOtp) {
+                if (!user || !user.otp || String(user.otp) !== String(otp)) {
+                    return {
+                        success: false,
+                        statusCode: 400,
+                        message: user?.otp ? 'Invalid OTP. Please check and try again.' : 'OTP has expired. Please request a new one.'
+                    };
+                }
+            } else if (Date.now() > cachedOtp.expiresAt) {
                 secureOtpCache.delete(cacheKey);
                 return {
                     success: false,
                     statusCode: 400,
                     message: 'OTP has expired. Please request a new one.'
                 };
-            }
-
-            if (cachedOtp.attempts >= 3) {
-                secureOtpCache.delete(cacheKey);
-                return {
-                    success: false,
-                    statusCode: 400,
-                    message: 'Too many failed attempts. Please request a new OTP.'
-                };
-            }
-
-            const inputHash = hashOTP(otp);
-            if (cachedOtp.otpHash !== inputHash) {
-                cachedOtp.attempts += 1;
-                secureOtpCache.set(cacheKey, cachedOtp);
-                const remaining = 3 - cachedOtp.attempts;
-                if (remaining <= 0) {
+            } else {
+                if (cachedOtp.attempts >= 3) {
                     secureOtpCache.delete(cacheKey);
                     return {
                         success: false,
                         statusCode: 400,
-                        message: 'Invalid OTP. This code has now been locked.'
+                        message: 'Too many failed attempts. Please request a new OTP.'
                     };
                 }
-                return {
-                    success: false,
-                    statusCode: 400,
-                    message: `Invalid OTP. You have ${remaining} attempts remaining.`
-                };
+
+                const inputHash = hashOTP(otp);
+                if (cachedOtp.otpHash !== inputHash) {
+                    cachedOtp.attempts += 1;
+                    secureOtpCache.set(cacheKey, cachedOtp);
+                    const remaining = 3 - cachedOtp.attempts;
+                    if (remaining <= 0) {
+                        secureOtpCache.delete(cacheKey);
+                        return {
+                            success: false,
+                            statusCode: 400,
+                            message: 'Invalid OTP. This code has now been locked.'
+                        };
+                    }
+                    return {
+                        success: false,
+                        statusCode: 400,
+                        message: `Invalid OTP. You have ${remaining} attempts remaining.`
+                    };
+                }
             }
         }
 
-        // Clean up OTP from cache and restore PIN access if blocked
+        // Clean up OTP from cache/DB and restore PIN access if blocked
         secureOtpCache.delete(cacheKey);
         if (user?.phone) {
             pinAttemptsCache.delete(normalizePhone(user.phone));
         }
-        try {
-            await executeQuery(
-                'UPDATE user_master SET pin_failed_attempts = 0, pin_locked = 0, pin_locked_at = NULL WHERE id = ?',
-                [user.id]
-            );
-        } catch (_) {
-            // Ignore if DB columns not yet migrated
+        if (user?.id) {
+            try {
+                await executeQuery(
+                    'UPDATE user_master SET otp = NULL, pin_failed_attempts = 0, pin_locked = 0, pin_locked_at = NULL WHERE id = ?',
+                    [user.id]
+                );
+            } catch (_) {
+                // Ignore if DB columns not yet migrated
+            }
         }
 
         // Store verification state (expires in 15 minutes)
