@@ -945,12 +945,14 @@ export const forgotPinService = async (data) => {
     let channel = 'mobile';
     let targetUser = null;
     let queryValue = identifier;
+    let dispatchTarget = identifier;
 
     try {
         if (isEmail) {
             channel = 'email';
             const normalizedEmail = identifier.toLowerCase().trim();
             queryValue = normalizedEmail;
+            dispatchTarget = normalizedEmail;
             const users = await executeQuery('SELECT * FROM user_master WHERE email = ?', [normalizedEmail]);
             if (users.length > 0) {
                 targetUser = users[0];
@@ -959,9 +961,15 @@ export const forgotPinService = async (data) => {
             channel = 'mobile';
             const normalizedPhone = normalizePhone(identifier);
             queryValue = normalizedPhone;
+            dispatchTarget = normalizedPhone;
             const users = await executeQuery('SELECT * FROM user_master WHERE phone = ?', [normalizedPhone]);
             if (users.length > 0) {
                 targetUser = users[0];
+                const registeredEmail = targetUser.email ? String(targetUser.email).trim().toLowerCase() : '';
+                if (registeredEmail && registeredEmail.includes('@')) {
+                    channel = 'email';
+                    dispatchTarget = registeredEmail;
+                }
             }
         }
 
@@ -982,7 +990,7 @@ export const forgotPinService = async (data) => {
         }
 
         // Generate 6 digit OTP
-        const isDummy = (channel === 'mobile' && queryValue === DUMMY_USER.PHONE) || (channel === 'email' && queryValue === 'dummy@shoptosave.in');
+        const isDummy = (channel === 'mobile' && dispatchTarget === DUMMY_USER.PHONE) || (channel === 'email' && dispatchTarget === 'dummy@shoptosave.in');
         const otp = isDummy ? '123456' : Math.floor(100000 + Math.random() * 900000).toString();
         const otpHashed = hashOTP(otp);
         const expiresAt = Date.now() + 5 * 60 * 1000; // 5 mins expiry
@@ -997,20 +1005,28 @@ export const forgotPinService = async (data) => {
         // Dispatch via the selected channel
         if (channel === 'mobile') {
             await sendSMS(
-                queryValue,
+                dispatchTarget,
                 `Your ShopToSave OTP is ${otp}. It is valid for 10 minutes. Do not share this code with anyone. - NEWTRONE`
             );
         } else {
-            await sendEmailOTP(queryValue, otp);
+            await sendEmailOTP(dispatchTarget, otp);
         }
+
+        const maskEmail = (email) => {
+            const [local, domain] = email.split('@');
+            if (!local || !domain) return email;
+            const visible = local.slice(0, Math.min(2, local.length));
+            return `${visible}***@${domain}`;
+        };
 
         return {
             success: true,
             statusCode: 200,
-            message: 'OTP sent successfully',
+            message: channel === 'email' ? 'OTP sent to your registered email address' : 'OTP sent successfully',
             data: {
                 otpSent: true,
-                channel: channel
+                channel: channel,
+                ...(channel === 'email' ? { maskedTarget: maskEmail(dispatchTarget) } : {})
             }
         };
 
