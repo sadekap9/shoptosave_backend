@@ -18,7 +18,7 @@ export const createDisputeService = async (userId, { subject, message }) => {
     };
 };
 
-export const createContactDisputeService = async ({ name, mobile, subject, description, imagePath }) => {
+export const createContactDisputeService = async ({ name, mobile, email, subject, description, imagePath }) => {
     const cleanDigits = mobile.replace(/\D/g, '').slice(-10);
     const normalizedPhone = cleanDigits.length === 10 ? `+91${cleanDigits}` : mobile;
 
@@ -38,7 +38,8 @@ export const createContactDisputeService = async ({ name, mobile, subject, descr
     const formattedMessage = [
         `Name: ${name}`,
         `Mobile: ${normalizedPhone}`,
-        `Description: ${description}`,
+        ...(email ? [`Email: ${email}`] : []),
+        ...(description ? [`Description: ${description}`] : []),
         ...(imagePath ? [`Image: ${imagePath}`] : [])
     ].join('\n');
 

@@ -44,11 +44,11 @@ export const createDispute = async (req, res) => {
  */
 export const createContactDispute = async (req, res) => {
     try {
-        const { name, mobile, subject, description } = req.body;
-        if (!name || !mobile || !subject || !description) {
+        const { name, mobile, email, subject, description } = req.body;
+        if (!name || !mobile || !subject) {
             return res.status(400).json({
                 success: false,
-                errors: [{ message: 'Name, mobile number, subject, and description are required' }],
+                errors: [{ message: 'Name, mobile number, and subject are required' }],
                 result: {}
             });
         }
@@ -57,8 +57,9 @@ export const createContactDispute = async (req, res) => {
         const result = await disputesService.createContactDisputeService({
             name: String(name).trim(),
             mobile: String(mobile).trim(),
+            email: email ? String(email).trim() : '',
             subject: String(subject).trim(),
-            description: String(description).trim(),
+            description: description ? String(description).trim() : '',
             imagePath
         });
 
