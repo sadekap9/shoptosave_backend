@@ -47,6 +47,17 @@ pool.getConnection()
     })
     .catch(err => {
         logger.error('Database connection failed', { error: err.message });
+        import('../utils/errorLogger.js')
+            .then(({ logSystemError }) =>
+                logSystemError({
+                    errorType: 'DATABASE_ERROR',
+                    module: 'database',
+                    errorMessage: `Database connection failed: ${err.message}`,
+                    error: err,
+                    statusCode: 500
+                })
+            )
+            .catch(() => {});
     });
 
 export const executeQuery = async (sql, params) => {
@@ -54,6 +65,18 @@ export const executeQuery = async (sql, params) => {
         const [rows] = await pool.query(sql, params);
         return rows;
     } catch (error) {
+        import('../utils/errorLogger.js')
+            .then(({ logSystemError }) =>
+                logSystemError({
+                    errorType: 'DATABASE_ERROR',
+                    module: 'database',
+                    errorMessage: `MySQL query error: ${error.message}`,
+                    errorDetails: { code: error.code, errno: error.errno, sqlState: error.sqlState },
+                    error,
+                    statusCode: 500
+                })
+            )
+            .catch(() => {});
         throw error;
     }
 };

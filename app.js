@@ -21,8 +21,12 @@ import adminRoutes from './app/routes/admin.routes.js';
 import offersRoutes from './app/routes/offers.routes.js';
 import disputesRoutes from './app/routes/disputes.routes.js';
 import sellGiftCardRoutes from './app/routes/sellGiftCard.routes.js';
+import shareRoutes from './app/routes/share.routes.js';
+import systemErrorLogsRoutes from './app/routes/systemErrorLogs.routes.js';
 import { getProductBySku } from './app/controller/products/products.controller.js';
 import { apiLimiter } from './app/config/rateLimiter.js';
+import { errorCaptureMiddleware } from './app/middlewares/errorCapture.middleware.js';
+import { logSystemError } from './app/utils/errorLogger.js';
 import logger from './app/utils/logger.js';
 
 const app = express();
@@ -38,6 +42,7 @@ app.use(cors());
 app.use(morgan('dev'));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use(errorCaptureMiddleware);
 app.use('/uploads', express.static('uploads'));
 
 // Routes
@@ -56,13 +61,16 @@ v1Router.use('/dashboard', dashboardRoutes);
 v1Router.use('/orders', ordersRoutes);
 v1Router.use('/wallets', walletsRoutes);
 v1Router.use('/admin', adminRoutes);
+v1Router.use('/admin/system-error-logs', systemErrorLogsRoutes);
 v1Router.use('/offers', offersRoutes);
 v1Router.use('/disputes', disputesRoutes);
 v1Router.use('/sell-gift-card', sellGiftCardRoutes);
+v1Router.use('/share', shareRoutes);
 v1Router.get('/catalog/products/:sku', getProductBySku);
 v1Router.use('/woohoo', woohooRoutes);      // Woohoo v3 Client API Proxy
 v1Router.use('/woohoo2', woohoo2Routes);
 
+app.use('/api/admin/system-error-logs', systemErrorLogsRoutes);
 app.use('/api/v1', apiLimiter, v1Router);
 
 // Default Route
@@ -72,6 +80,15 @@ app.get('/', (req, res) => {
 
 // Global Error Handler
 app.use((err, req, res, next) => {
+    const resolvedStatus = err.statusCode || err.status || (err instanceof multer.MulterError ? 400 : 500);
+    void logSystemError({
+        req,
+        res,
+        error: err,
+        statusCode: resolvedStatus,
+        errorMessage: err.message || 'Internal Server Error'
+    });
+
     // Handle Multer specific errors
     if (err instanceof multer.MulterError) {
         let errorMessage = err.message;

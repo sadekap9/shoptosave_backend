@@ -1,6 +1,7 @@
 import cron from 'node-cron';
 import { syncCategoriesWithWoohoo, syncProductsWithWoohoo } from '../services/categories/categories.service.js';
 import { refreshWoohooToken } from '../services/categories/woohooAuth.service.js';
+import { logSystemError } from '../utils/errorLogger.js';
 import logger from '../utils/logger.js';
 
 /**
@@ -17,6 +18,7 @@ export const initCronJobs = () => {
             logger.info('Scheduled Sync Completed Successfully', result);
         } catch (error) {
             logger.error('Scheduled Sync Failed', { error: error.message });
+            void logSystemError({ errorType: 'CRON_ERROR', module: 'cron', errorMessage: `Scheduled Category Sync Failed: ${error.message}`, error, statusCode: 500 });
         }
     });
 
@@ -29,6 +31,7 @@ export const initCronJobs = () => {
             logger.info('Scheduled Product Sync Completed', result);
         } catch (error) {
             logger.error('Scheduled Product Sync Failed', { error: error.message });
+            void logSystemError({ errorType: 'CRON_ERROR', module: 'cron', errorMessage: `Scheduled Product Sync Failed: ${error.message}`, error, statusCode: 500 });
         }
     });
 
@@ -40,6 +43,7 @@ export const initCronJobs = () => {
             logger.info('Scheduled Woohoo Token Refresh Completed Successfully');
         } catch (error) {
             logger.error('Scheduled Woohoo Token Refresh Failed', { error: error.message });
+            void logSystemError({ errorType: 'CRON_ERROR', module: 'cron', errorMessage: `Scheduled Woohoo Token Refresh Failed: ${error.message}`, error, statusCode: 500 });
         }
     });
 
@@ -50,6 +54,7 @@ export const initCronJobs = () => {
             await resolvePendingOrdersService();
         } catch (error) {
             logger.error('[Cron Resolver] Background Pending Order Resolution Failed', { error: error.message });
+            void logSystemError({ errorType: 'CRON_ERROR', module: 'cron', errorMessage: `Background Pending Order Resolution Failed: ${error.message}`, error, statusCode: 500 });
         }
     });
 

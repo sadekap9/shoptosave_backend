@@ -119,7 +119,8 @@ export const sendWalletDailyOtpService = async (userId) => {
     }
 
     const normalizedPhone = String(user.phone).replace(/\D/g, '').slice(-10);
-    const isDummy = normalizedPhone === DUMMY_USER.PHONE;
+    const dummyDigits = String(DUMMY_USER.PHONE || '').replace(/\D/g, '').slice(-10);
+    const isDummy = user.phone === DUMMY_USER.PHONE || (dummyDigits && normalizedPhone === dummyDigits);
     const otp = isDummy ? DUMMY_USER.OTP : Math.floor(1000 + Math.random() * 9000).toString();
     const otpHash = hashOTP(otp);
 

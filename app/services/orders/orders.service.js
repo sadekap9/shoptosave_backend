@@ -333,6 +333,20 @@ export const placeOrderService = async (userId, orderData) => {
     } catch (apiErr) {
         const apiErrorMsg = apiErr.response?.data?.message || apiErr.message;
         logger.error('[Order System] Woohoo API call exception.', { error: apiErrorMsg });
+        import('../../utils/errorLogger.js')
+            .then(({ logWoohooError }) =>
+                logWoohooError({
+                    action: 'Order Placement',
+                    url: apiErr.config?.url,
+                    method: apiErr.config?.method?.toUpperCase() || 'POST',
+                    requestData: apiErr.config?.data,
+                    responseData: apiErr.response?.data,
+                    statusCode: apiErr.response?.status || 502,
+                    error: apiErr,
+                    userId
+                })
+            )
+            .catch(() => {});
         await pool.query(
             `INSERT INTO gift_card_orders 
              (user_id, gift_card_id, sku, amount, is_self_purchase, recipient_name, recipient_email, recipient_mobile, gift_message,

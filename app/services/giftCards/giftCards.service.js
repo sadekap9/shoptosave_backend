@@ -1105,6 +1105,19 @@ export const placeGiftCardOrder = async ({ sku, price, qty, amount, refno }) => 
     } catch (error) {
         const errorMsg = error.response?.data?.message || error.message;
         logger.error('[GiftCard Service] Woohoo API call failed', { error: errorMsg });
+        import('../../utils/errorLogger.js')
+            .then(({ logWoohooError }) =>
+                logWoohooError({
+                    action: 'Gift Card Order API',
+                    url: error.config?.url,
+                    method: error.config?.method?.toUpperCase() || 'POST',
+                    requestData: error.config?.data,
+                    responseData: error.response?.data,
+                    statusCode: error.response?.status || 502,
+                    error
+                })
+            )
+            .catch(() => {});
         return {
             success: false,
             error: errorMsg
