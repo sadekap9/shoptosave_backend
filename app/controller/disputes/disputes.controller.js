@@ -40,6 +40,44 @@ export const createDispute = async (req, res) => {
 };
 
 /**
+ * Create a public contact/support request (supports optional image upload)
+ */
+export const createContactDispute = async (req, res) => {
+    try {
+        const { name, mobile, subject, description } = req.body;
+        if (!name || !mobile || !subject || !description) {
+            return res.status(400).json({
+                success: false,
+                errors: [{ message: 'Name, mobile number, subject, and description are required' }],
+                result: {}
+            });
+        }
+
+        const imagePath = req.file ? `/uploads/${req.file.filename}` : null;
+        const result = await disputesService.createContactDisputeService({
+            name: String(name).trim(),
+            mobile: String(mobile).trim(),
+            subject: String(subject).trim(),
+            description: String(description).trim(),
+            imagePath
+        });
+
+        return res.status(result.statusCode).json({
+            success: result.success,
+            errors: result.success ? [] : [{ message: result.message }],
+            result: result.success ? { message: result.message, data: result.data } : {}
+        });
+    } catch (error) {
+        logger.error('[Disputes Controller] Error in createContactDispute', { error: error.message, stack: error.stack });
+        return res.status(500).json({
+            success: false,
+            errors: [{ message: error.message || 'Internal server error' }],
+            result: {}
+        });
+    }
+};
+
+/**
  * Retrieve disputes list (Admins see all, standard users see their own)
  */
 export const getDisputes = async (req, res) => {

@@ -18,6 +18,47 @@ export const createDisputeService = async (userId, { subject, message }) => {
     };
 };
 
+export const createContactDisputeService = async ({ name, mobile, subject, description, imagePath }) => {
+    const cleanDigits = mobile.replace(/\D/g, '').slice(-10);
+    const normalizedPhone = cleanDigits.length === 10 ? `+91${cleanDigits}` : mobile;
+
+    let userId = 0;
+    try {
+        const [users] = await pool.query(
+            'SELECT id FROM user_master WHERE phone = ? OR phone = ? LIMIT 1',
+            [normalizedPhone, cleanDigits]
+        );
+        if (users.length > 0) {
+            userId = users[0].id;
+        }
+    } catch (_) {
+        // Non-fatal fallback
+    }
+
+    const formattedMessage = [
+        `Name: ${name}`,
+        `Mobile: ${normalizedPhone}`,
+        `Description: ${description}`,
+        ...(imagePath ? [`Image: ${imagePath}`] : [])
+    ].join('\n');
+
+    const [insertResult] = await pool.query(
+        `INSERT INTO disputes (user_id, subject, message, status)
+         VALUES (?, ?, ?, 1)`,
+        [userId, subject.slice(0, 150), formattedMessage]
+    );
+
+    return {
+        success: true,
+        statusCode: 201,
+        message: 'Support request submitted successfully',
+        data: {
+            disputeId: insertResult.insertId,
+            imagePath
+        }
+    };
+};
+
 /**
  * List disputes based on user permissions (admin sees all, customer sees only their own) with pagination
  */
