@@ -212,3 +212,27 @@ export const updateBannerStatus = async (req, res) => {
         });
     }
 };
+
+/**
+ * Get active banners grouped by section1..section4 (Public)
+ */
+export const getSectionBanners = async (req, res) => {
+    try {
+        const response = await bannersService.getSectionBannersService();
+        return res.status(response.statusCode).json({
+            success: true,
+            errors: [],
+            result: {
+                message: response.message,
+                data: response.data
+            }
+        });
+    } catch (error) {
+        logger.error('Error in getSectionBanners', { error: error.message });
+        return res.status(500).json({
+            success: false,
+            errors: [{ message: 'Internal server error' }],
+            result: {}
+        });
+    }
+};

@@ -1,6 +1,7 @@
 import pool from '../../config/dbConfig.js';
 import { getApplicableOffer } from '../offers/offers.service.js';
 import { OFFER_TYPE } from '../../config/constant/constant.js';
+import { groupBannersBySection } from '../banners/banners.service.js';
 
 /**
  * Fetch active, scheduled banners
@@ -116,6 +117,7 @@ export const getDashboardService = async () => {
         message: 'Dashboard fetched successfully',
         data: {
             banners,
+            banner_sections: groupBannersBySection(banners),
             trending_gift_cards: trendingGiftCards,
             top_discounted_gift_cards: topDiscountedGiftCards
         }

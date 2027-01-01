@@ -23,7 +23,7 @@ export const createBannerSchema = Joi.object({
     redirect_type: Joi.number().integer().valid(...RedirectTypeValues).optional().messages({
         'any.only': `Redirect type must be one of ${RedirectTypeValues.join(', ')}`
     }),
-    redirect_value: Joi.string().trim().max(255).allow('', null).optional(),
+    redirect_value: Joi.string().trim().max(500).allow('', null).optional(),
     display_order: Joi.number().integer().min(0).default(0).optional(),
     start_date: Joi.date().iso().allow(null).optional(),
     end_date: Joi.date().iso().allow(null).optional(),
@@ -62,7 +62,7 @@ export const updateBannerSchema = Joi.object({
     redirect_type: Joi.number().integer().valid(...RedirectTypeValues).optional().messages({
         'any.only': `Redirect type must be one of ${RedirectTypeValues.join(', ')}`
     }),
-    redirect_value: Joi.string().trim().max(255).allow('', null).optional(),
+    redirect_value: Joi.string().trim().max(500).allow('', null).optional(),
     display_order: Joi.number().integer().min(0).optional(),
     start_date: Joi.date().iso().allow(null).optional(),
     end_date: Joi.date().iso().allow(null).optional(),

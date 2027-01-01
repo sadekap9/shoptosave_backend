@@ -1,6 +1,7 @@
 import express from 'express';
 import {
     getBanners,
+    getSectionBanners,
     getBannerById,
     createBanner,
     updateBanner,
@@ -13,6 +14,9 @@ import { validate } from '../middlewares/validate.middleware.js';
 import { createBannerSchema, updateBannerSchema, changeBannerStatusSchema } from '../validations/banner.validation.js';
 
 const router = express.Router();
+
+// Public endpoint: get active banners grouped by section1..section4
+router.get('/sections', getSectionBanners);
 
 // List all banners (Authorized for Admin, Sub-Admin, and Customer/User)
 router.get('/list', authenticate, authorizeRole([1, 2]), getBanners);

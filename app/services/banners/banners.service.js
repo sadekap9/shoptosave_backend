@@ -299,3 +299,48 @@ export const updateBannerStatusService = async (id, statusData) => {
         data: { id: parseInt(id), status: statusData.status }
     };
 };
+
+/**
+ * Group active, scheduled banners into section1..section4 arrays
+ */
+export const groupBannersBySection = (rows = []) => {
+    const sections = {
+        section1: [],
+        section2: [],
+        section3: [],
+        section4: []
+    };
+
+    for (const row of rows) {
+        const typeNum = Number(row.banner_type) || 1;
+        const key = typeNum >= 1 && typeNum <= 4 ? `section${typeNum}` : 'section1';
+        sections[key].push(row);
+    }
+
+    return sections;
+};
+
+/**
+ * Fetch active, scheduled banners grouped by section1..section4 (Public)
+ */
+export const getSectionBannersService = async () => {
+    const [rows] = await pool.query(`
+        SELECT
+            id, banner_name, title, highlighted_text, subtitle, offer_text,
+            banner_image, background_color, primary_button_text, primary_button_link,
+            secondary_button_text, secondary_button_link, banner_type, redirect_type,
+            redirect_value, display_order, status
+        FROM banners
+        WHERE status = 1
+          AND (start_date IS NULL OR start_date <= NOW())
+          AND (end_date IS NULL OR end_date >= NOW())
+        ORDER BY display_order ASC, id DESC
+    `);
+
+    return {
+        success: true,
+        statusCode: 200,
+        message: 'Section banners fetched successfully',
+        data: groupBannersBySection(rows)
+    };
+};
