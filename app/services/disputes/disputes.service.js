@@ -199,9 +199,9 @@ export const getAdminDisputesService = async (page = 1, limit = 10) => {
 
     const countSql = `SELECT COUNT(*) as total FROM disputes`;
     const dataSql = `
-        SELECT d.*, u.name as user_name, u.email as user_email 
+        SELECT d.*, u.name as user_name, u.email as user_email, u.phone as user_phone 
         FROM disputes d 
-        JOIN user_master u ON d.user_id = u.id 
+        LEFT JOIN user_master u ON d.user_id = u.id 
         ORDER BY d.id DESC
         LIMIT ? OFFSET ?
     `;
