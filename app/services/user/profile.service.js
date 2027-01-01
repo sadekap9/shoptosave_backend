@@ -216,7 +216,7 @@ export const requestContactChangeOtpService = async (userId, { type, newValue })
         }
 
         await Promise.all([
-            sendEmailOTP(user.email, existingOtp),
+            sendEmailOTP(user.email, existingOtp, 'ShopToSave - Mobile Number Update OTP'),
             sendSMS(normalizedNewPhone, `Your ShopToSave OTP is ${newOtp}. It is valid for 10 minutes. Do not share this code with anyone. - NEWTRONE`)
         ]);
 
@@ -266,7 +266,7 @@ export const requestContactChangeOtpService = async (userId, { type, newValue })
 
         await Promise.all([
             sendSMS(user.phone, `Your ShopToSave OTP is ${existingOtp}. It is valid for 10 minutes. Do not share this code with anyone. - NEWTRONE`),
-            sendEmailOTP(normalizedNewEmail, newOtp)
+            sendEmailOTP(normalizedNewEmail, newOtp, 'ShopToSave - Email Address Update OTP')
         ]);
 
         contactChangeOtpCache.set(String(userId), {

@@ -37,9 +37,9 @@ if (isEmailConfigured) {
  * @param {string} otp - 6-digit OTP code
  * @returns {Promise<{success: boolean, isDummy: boolean, error?: string}>}
  */
-export const sendEmailOTP = async (to, otp) => {
+export const sendEmailOTP = async (to, otp, customSubject = 'Shop2Save - Forgot PIN OTP') => {
     const fromAddress = 'Shop2Save <info@shoptosave.in>';
-    const subject = 'Shop2Save - Forgot PIN OTP';
+    const subject = customSubject;
     const textContent = `Your Shop2Save OTP is ${otp}.\n\nThis OTP is valid for 5 minutes. Do not share this OTP with anyone.`;
 
     if (isEmailConfigured && transporter) {
