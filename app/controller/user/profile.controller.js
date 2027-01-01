@@ -249,3 +249,71 @@ export const updateUserStatus = async (req, res) => {
         });
     }
 };
+
+/**
+ * Request Dual OTPs for changing phone or email in Profile
+ */
+export const requestContactChangeOtp = async (req, res) => {
+    try {
+        const userId = req.user.id;
+        const response = await profileService.requestContactChangeOtpService(userId, req.validatedData);
+
+        if (!response.success) {
+            return res.status(response.statusCode).json({
+                success: false,
+                errors: [{ message: response.message }],
+                result: {}
+            });
+        }
+
+        return res.status(response.statusCode).json({
+            success: true,
+            errors: [],
+            result: {
+                message: response.message,
+                data: response.data
+            }
+        });
+    } catch (error) {
+        logger.error('RequestContactChangeOtp Error', { error: error.message, stack: error.stack });
+        return res.status(500).json({
+            success: false,
+            errors: [{ message: 'Internal server error' }],
+            result: {}
+        });
+    }
+};
+
+/**
+ * Verify Dual OTPs and apply phone/email change in Profile
+ */
+export const verifyContactChangeOtp = async (req, res) => {
+    try {
+        const userId = req.user.id;
+        const response = await profileService.verifyContactChangeOtpService(userId, req.validatedData);
+
+        if (!response.success) {
+            return res.status(response.statusCode).json({
+                success: false,
+                errors: [{ message: response.message }],
+                result: {}
+            });
+        }
+
+        return res.status(response.statusCode).json({
+            success: true,
+            errors: [],
+            result: {
+                message: response.message,
+                data: response.data
+            }
+        });
+    } catch (error) {
+        logger.error('VerifyContactChangeOtp Error', { error: error.message, stack: error.stack });
+        return res.status(500).json({
+            success: false,
+            errors: [{ message: 'Internal server error' }],
+            result: {}
+        });
+    }
+};

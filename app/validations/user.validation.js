@@ -19,3 +19,15 @@ export const updateUserStatusSchema = Joi.object({
         'any.only': 'is_active must be 0, 1, true, or false'
     })
 });
+
+export const requestContactChangeOtpSchema = Joi.object({
+    type: Joi.string().valid('phone', 'email').required(),
+    newValue: Joi.string().trim().min(3).max(150).required()
+});
+
+export const verifyContactChangeOtpSchema = Joi.object({
+    type: Joi.string().valid('phone', 'email').required(),
+    newValue: Joi.string().trim().min(3).max(150).required(),
+    existingOtp: Joi.string().trim().pattern(/^\d{4,6}$/).required(),
+    newOtp: Joi.string().trim().pattern(/^\d{4,6}$/).required()
+});
