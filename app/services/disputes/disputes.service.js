@@ -1,5 +1,10 @@
 import pool from '../../config/dbConfig.js';
 
+const generateTicketNumber = (disputeId) => {
+    const randomPart = Math.floor(100000 + Math.random() * 900000);
+    return `STS-${randomPart}-${disputeId}`;
+};
+
 export const createDisputeService = async (userId, { subject, message }) => {
     // Insert new dispute record
     const [insertResult] = await pool.query(
@@ -8,12 +13,15 @@ export const createDisputeService = async (userId, { subject, message }) => {
         [userId, subject, message]
     );
 
+    const disputeId = insertResult.insertId;
+
     return {
         success: true,
         statusCode: 201,
         message: 'Dispute created successfully',
         data: {
-            disputeId: insertResult.insertId
+            disputeId,
+            ticketNumber: generateTicketNumber(disputeId)
         }
     };
 };
@@ -22,7 +30,7 @@ export const createContactDisputeService = async ({ name, mobile, email, subject
     const cleanDigits = mobile.replace(/\D/g, '').slice(-10);
     const normalizedPhone = cleanDigits.length === 10 ? `+91${cleanDigits}` : mobile;
 
-    let userId = 0;
+    let userId = null;
     try {
         const [users] = await pool.query(
             'SELECT id FROM user_master WHERE phone = ? OR phone = ? LIMIT 1',
@@ -49,12 +57,15 @@ export const createContactDisputeService = async ({ name, mobile, email, subject
         [userId, subject.slice(0, 150), formattedMessage]
     );
 
+    const disputeId = insertResult.insertId;
+
     return {
         success: true,
         statusCode: 201,
         message: 'Support request submitted successfully',
         data: {
-            disputeId: insertResult.insertId,
+            disputeId,
+            ticketNumber: generateTicketNumber(disputeId),
             imagePath
         }
     };
@@ -130,7 +141,7 @@ export const getDisputeByIdService = async (user, disputeId) => {
     const sql = `
         SELECT d.*, u.name as user_name, u.email as user_email 
         FROM disputes d 
-        JOIN user_master u ON d.user_id = u.id 
+        LEFT JOIN user_master u ON d.user_id = u.id 
         WHERE d.id = ? 
         LIMIT 1
     `;

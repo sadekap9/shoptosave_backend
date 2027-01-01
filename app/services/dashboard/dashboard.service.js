@@ -3,7 +3,7 @@ import { getApplicableOffer } from '../offers/offers.service.js';
 import { OFFER_TYPE } from '../../config/constant/constant.js';
 
 /**
- * Fetch active, scheduled banners (max 3)
+ * Fetch active, scheduled banners
  */
 const getBanners = async () => {
     const [rows] = await pool.query(`
@@ -17,7 +17,6 @@ const getBanners = async () => {
           AND (start_date IS NULL OR start_date <= NOW())
           AND (end_date IS NULL OR end_date >= NOW())
         ORDER BY display_order ASC
-        LIMIT 3
     `);
     return rows;
 };
