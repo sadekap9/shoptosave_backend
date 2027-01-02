@@ -23,6 +23,7 @@ import disputesRoutes from './app/routes/disputes.routes.js';
 import sellGiftCardRoutes from './app/routes/sellGiftCard.routes.js';
 import shareRoutes from './app/routes/share.routes.js';
 import systemErrorLogsRoutes from './app/routes/systemErrorLogs.routes.js';
+import settingsRoutes from './app/routes/settings.routes.js';
 import { getProductBySku } from './app/controller/products/products.controller.js';
 import { apiLimiter } from './app/config/rateLimiter.js';
 import { errorCaptureMiddleware } from './app/middlewares/errorCapture.middleware.js';
@@ -66,6 +67,7 @@ v1Router.use('/offers', offersRoutes);
 v1Router.use('/disputes', disputesRoutes);
 v1Router.use('/sell-gift-card', sellGiftCardRoutes);
 v1Router.use('/share', shareRoutes);
+v1Router.use('/settings', settingsRoutes);
 v1Router.get('/catalog/products/:sku', getProductBySku);
 v1Router.use('/woohoo', woohooRoutes);      // Woohoo v3 Client API Proxy
 v1Router.use('/woohoo2', woohoo2Routes);

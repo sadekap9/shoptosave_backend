@@ -177,5 +177,7 @@ export const ADMIN_MENUS = [
     { id: 11, key: 'banners', label: 'Promo Banners' },
     { id: 12, key: 'coupons', label: 'Coupons' },
     { id: 13, key: 'wallets', label: 'Wallets' },
-    { id: 14, key: 'cashback-earnings', label: 'Earnings Ledger' }
+    { id: 14, key: 'cashback-earnings', label: 'Earnings Ledger' },
+    { id: 15, key: 'error-logs', label: 'Error Logs' },
+    { id: 16, key: 'settings', label: 'Settings' }
 ];
