@@ -6,7 +6,10 @@ const SOCIAL_CONFIG_KEYS = {
     instagram: 'instagram',
     youtube: 'youtube',
     linkedin: 'linkedin',
-    telegram: 'telegram'
+    telegram: 'telegram',
+    phone: 'phone',
+    email: 'email',
+    website: 'website'
 };
 
 export const getSocialLinksService = async () => {
@@ -31,7 +34,10 @@ export const getSocialLinksService = async () => {
             instagram: map[SOCIAL_CONFIG_KEYS.instagram] || '',
             youtube: map[SOCIAL_CONFIG_KEYS.youtube] || '',
             linkedin: map[SOCIAL_CONFIG_KEYS.linkedin] || '',
-            telegram: map[SOCIAL_CONFIG_KEYS.telegram] || ''
+            telegram: map[SOCIAL_CONFIG_KEYS.telegram] || '',
+            phone: map[SOCIAL_CONFIG_KEYS.phone] || '',
+            email: map[SOCIAL_CONFIG_KEYS.email] || '',
+            website: map[SOCIAL_CONFIG_KEYS.website] || ''
         }
     };
 };

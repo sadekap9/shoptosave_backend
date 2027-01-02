@@ -14,7 +14,10 @@ export const updateSocialLinksSchema = Joi.object({
     instagram: optionalUrl,
     youtube: optionalUrl,
     linkedin: optionalUrl,
-    telegram: optionalUrl
+    telegram: optionalUrl,
+    phone: Joi.string().trim().max(30).allow('', null).optional(),
+    email: Joi.string().trim().email().max(150).allow('', null).optional(),
+    website: optionalUrl
 });
 
 // Public endpoint for website footer
