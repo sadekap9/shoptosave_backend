@@ -10,6 +10,34 @@ const OTP_EXPIRY_MINUTES = 5;
 const OTP_RESEND_COOLDOWN_SECONDS = 60;
 const OTP_MAX_ATTEMPTS = 3;
 
+// Per-browser/device daily verification map: `${userId}:${deviceId}` -> 'YYYY-MM-DD' (IST)
+const verifiedDeviceCache = new Map();
+
+const normalizeDeviceId = (deviceId) => {
+    const clean = String(deviceId || '').trim();
+    return clean ? clean.slice(0, 128) : null;
+};
+
+const isDeviceVerifiedToday = async (userId, deviceId, todayIST) => {
+    const cleanDeviceId = normalizeDeviceId(deviceId);
+    if (cleanDeviceId) {
+        return verifiedDeviceCache.get(`${userId}:${cleanDeviceId}`) === todayIST;
+    }
+    try {
+        const [[row]] = await pool.query(
+            `SELECT DATE_FORMAT(verified_ist_date, '%Y-%m-%d') AS verified_ist_date
+             FROM wallet_daily_otp
+             WHERE user_id = ?
+             LIMIT 1`,
+            [userId]
+        );
+        return Boolean(row && row.verified_ist_date === todayIST);
+    } catch (err) {
+        logger.warn('[WalletDailyOTP] Status lookup warning (ensure wallet_daily_otp table exists)', { error: err.message });
+        return false;
+    }
+};
+
 const hashOTP = (otp) => crypto.createHash('sha256').update(String(otp)).digest('hex');
 
 /**
@@ -34,25 +62,15 @@ const maskPhone = (phone) => {
 /**
  * Get dynamic daily wallet OTP security status for the authenticated user.
  */
-export const getWalletSecurityStatusService = async (userId) => {
+export const getWalletSecurityStatusService = async (userId, deviceId = null) => {
     const wallet = await getOrCreateWallet(userId);
     const balance = parseFloat(wallet.balance) || 0;
     const requiresDailyOtp = balance > WALLET_OTP_BALANCE_THRESHOLD;
     const todayIST = getCurrentISTDate();
 
-    let verifiedToday = false;
-    try {
-        const [[row]] = await pool.query(
-            `SELECT DATE_FORMAT(verified_ist_date, '%Y-%m-%d') AS verified_ist_date
-             FROM wallet_daily_otp
-             WHERE user_id = ?
-             LIMIT 1`,
-            [userId]
-        );
-        verifiedToday = Boolean(row && row.verified_ist_date === todayIST);
-    } catch (err) {
-        logger.warn('[WalletDailyOTP] Status lookup warning (ensure wallet_daily_otp table exists)', { error: err.message });
-    }
+    const verifiedToday = requiresDailyOtp
+        ? await isDeviceVerifiedToday(userId, deviceId, todayIST)
+        : false;
 
     return {
         balance,
@@ -67,7 +85,7 @@ export const getWalletSecurityStatusService = async (userId) => {
 /**
  * Send a single-use daily wallet OTP (valid for 5 minutes) to the user's registered mobile number.
  */
-export const sendWalletDailyOtpService = async (userId) => {
+export const sendWalletDailyOtpService = async (userId, deviceId = null) => {
     const [[user]] = await pool.query(
         'SELECT id, phone, is_active FROM user_master WHERE id = ? LIMIT 1',
         [userId]
@@ -91,16 +109,8 @@ export const sendWalletDailyOtpService = async (userId) => {
     }
 
     const todayIST = getCurrentISTDate();
-    const [[existing]] = await pool.query(
-        `SELECT DATE_FORMAT(verified_ist_date, '%Y-%m-%d') AS verified_ist_date,
-                TIMESTAMPDIFF(SECOND, last_sent_at, NOW()) AS seconds_since_last_send
-         FROM wallet_daily_otp
-         WHERE user_id = ?
-         LIMIT 1`,
-        [userId]
-    );
-
-    if (existing && existing.verified_ist_date === todayIST) {
+    const verifiedToday = await isDeviceVerifiedToday(userId, deviceId, todayIST);
+    if (verifiedToday) {
         return {
             success: true,
             statusCode: 200,
@@ -108,6 +118,14 @@ export const sendWalletDailyOtpService = async (userId) => {
             data: { otp_required: false, verified_today: true, balance }
         };
     }
+
+    const [[existing]] = await pool.query(
+        `SELECT TIMESTAMPDIFF(SECOND, last_sent_at, NOW()) AS seconds_since_last_send
+         FROM wallet_daily_otp
+         WHERE user_id = ?
+         LIMIT 1`,
+        [userId]
+    );
 
     if (existing && existing.seconds_since_last_send !== null && existing.seconds_since_last_send < OTP_RESEND_COOLDOWN_SECONDS) {
         const waitSeconds = Math.ceil(OTP_RESEND_COOLDOWN_SECONDS - existing.seconds_since_last_send);
@@ -179,7 +197,7 @@ export const sendWalletDailyOtpService = async (userId) => {
 /**
  * Verify daily wallet OTP and mark today's IST date as verified.
  */
-export const verifyWalletDailyOtpService = async (userId, otp) => {
+export const verifyWalletDailyOtpService = async (userId, otp, deviceId = null) => {
     const [[row]] = await pool.query(
         `SELECT id, otp_hash, otp_expires_at, otp_attempts,
                 (otp_expires_at IS NOT NULL AND otp_expires_at < NOW()) AS is_expired
@@ -259,6 +277,11 @@ export const verifyWalletDailyOtpService = async (userId, otp) => {
         [todayIST, userId]
     );
 
+    const cleanDeviceId = normalizeDeviceId(deviceId);
+    if (cleanDeviceId) {
+        verifiedDeviceCache.set(`${userId}:${cleanDeviceId}`, todayIST);
+    }
+
     return {
         success: true,
         statusCode: 200,
@@ -274,21 +297,15 @@ export const verifyWalletDailyOtpService = async (userId, otp) => {
  * Enforce daily wallet OTP verification during gift card order placement
  * when wallet balance exceeds ₹5,000.
  */
-export const assertWalletDailyOtpVerified = async (userId, availBalance) => {
+export const assertWalletDailyOtpVerified = async (userId, availBalance, deviceId = null) => {
     if (Number(availBalance) <= WALLET_OTP_BALANCE_THRESHOLD) {
         return;
     }
 
     const todayIST = getCurrentISTDate();
-    const [[row]] = await pool.query(
-        `SELECT DATE_FORMAT(verified_ist_date, '%Y-%m-%d') AS verified_ist_date
-         FROM wallet_daily_otp
-         WHERE user_id = ?
-         LIMIT 1`,
-        [userId]
-    );
+    const verifiedToday = await isDeviceVerifiedToday(userId, deviceId, todayIST);
 
-    if (!row || row.verified_ist_date !== todayIST) {
+    if (!verifiedToday) {
         throw {
             message: 'Daily OTP verification is required to use wallet balance above ₹5,000.',
             code: 'WALLET_DAILY_OTP_REQUIRED',

@@ -2,7 +2,7 @@ import express from 'express';
 import * as authController from '../controller/auth/auth.controller.js';
 import * as otpController from '../controller/auth/otp.controller.js';
 import { validate } from '../middlewares/validate.middleware.js';
-import { requestOTPSchema, verifyOTPSchema, resendOTPSchema, startAuthSchema, createPinSchema, loginPinSchema, adminRegisterSchema, adminLoginSchema, forgotPinSchema, forgotPinVerifyOTPSchema, forgotPinResetSchema } from '../validations/auth.validation.js';
+import { requestOTPSchema, verifyOTPSchema, resendOTPSchema, startAuthSchema, createPinSchema, loginPinSchema, adminRegisterSchema, adminLoginSchema, adminVerifyOtpSchema, adminResendOtpSchema, forgotPinSchema, forgotPinVerifyOTPSchema, forgotPinResetSchema } from '../validations/auth.validation.js';
 import { otpLimiter, otpBlocker, verifyOtpLimiter, verifyOtpBlocker, loginBlocker, loginLimiter } from '../config/rateLimiter.js';
 import authMiddleware, { authorizeRole } from '../middlewares/verifyMiddleware.js';
 
@@ -31,6 +31,8 @@ router.post('/admin/register', validate(adminRegisterSchema), authController.adm
 
 // Admin / Sub-Admin Login (no rate limiting on admin routes)
 router.post('/admin/login', validate(adminLoginSchema), authController.adminLogin);
+router.post('/admin/verify-otp', validate(adminVerifyOtpSchema), authController.adminVerifyOtp);
+router.post('/admin/resend-otp', validate(adminResendOtpSchema), authController.adminResendOtp);
 
 // Logout (Authenticated)
 router.post('/logout', authMiddleware, authController.logOut);

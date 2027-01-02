@@ -172,6 +172,80 @@ export const adminLogin = async (req, res) => {
 };
 
 /**
+ * Verify Admin 2FA Email OTP
+ */
+export const adminVerifyOtp = async (req, res) => {
+    try {
+        const payload = req.validatedData;
+        const meta = {
+            ip_address: req.headers['x-forwarded-for'] || req.socket.remoteAddress || req.ip || '127.0.0.1',
+            device_token: req.headers['devicetoken'] || req.query.device_token || payload.device_token || null,
+            platform: req.headers['platform'] || req.query.platform || payload.platform || 'w',
+            device_name: req.headers['devicename'] || req.query.device_name || payload.device_name || null
+        };
+
+        const response = await authService.adminVerify2faOtpService(payload, meta);
+
+        if (!response.success) {
+            return res.status(response.statusCode).json({
+                success: false,
+                errors: [{ message: response.message }],
+                result: {}
+            });
+        }
+
+        return res.status(response.statusCode).json({
+            success: true,
+            errors: [],
+            result: {
+                message: response.message,
+                data: response.data
+            }
+        });
+    } catch (error) {
+        logger.error("AdminVerifyOtp Error", { error: error.message, stack: error.stack });
+        return res.status(500).json({
+            success: false,
+            errors: [{ message: "Internal server error" }],
+            result: {}
+        });
+    }
+};
+
+/**
+ * Resend Admin 2FA Email OTP
+ */
+export const adminResendOtp = async (req, res) => {
+    try {
+        const response = await authService.adminResend2faOtpService(req.validatedData);
+
+        if (!response.success) {
+            return res.status(response.statusCode).json({
+                success: false,
+                errors: [{ message: response.message }],
+                result: {}
+            });
+        }
+
+        return res.status(response.statusCode).json({
+            success: true,
+            errors: [],
+            result: {
+                message: response.message,
+                data: response.data
+            }
+        });
+    } catch (error) {
+        logger.error("AdminResendOtp Error", { error: error.message, stack: error.stack });
+        return res.status(500).json({
+            success: false,
+            errors: [{ message: "Internal server error" }],
+            result: {}
+        });
+    }
+};
+
+/**
  * Create PIN for New Registrations
  */
 export const createPin = async (req, res) => {

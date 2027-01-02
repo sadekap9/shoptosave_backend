@@ -96,7 +96,8 @@ export const placeGiftCardOrder = async (req, res) => {
             recipient_mobile,
             gift_message,
             offer_id,
-            promo_code
+            promo_code,
+            deviceId: req.headers['x-device-id'] || null
         });
 
         return res.status(200).json({

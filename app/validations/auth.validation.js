@@ -190,6 +190,27 @@ export const adminLoginSchema = Joi.object({
     })
 });
 
+export const adminVerifyOtpSchema = Joi.object({
+    email: Joi.string().email().required().messages({
+        'string.empty': 'Email is required',
+        'any.required': 'Email is required',
+        'string.email': 'Please enter a valid email address'
+    }),
+    otp: Joi.string().trim().pattern(/^\d{4,6}$/).required().messages({
+        'string.empty': 'OTP is required',
+        'any.required': 'OTP is required',
+        'string.pattern.base': 'OTP must be 4 to 6 digits'
+    })
+});
+
+export const adminResendOtpSchema = Joi.object({
+    email: Joi.string().email().required().messages({
+        'string.empty': 'Email is required',
+        'any.required': 'Email is required',
+        'string.email': 'Please enter a valid email address'
+    })
+});
+
 export const forgotPinSchema = Joi.object({
     identifier: Joi.string()
         .required()

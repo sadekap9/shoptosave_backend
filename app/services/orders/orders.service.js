@@ -606,7 +606,8 @@ export const placeGiftCardOrderFlow = async (userId, payload) => {
         recipient_mobile,
         gift_message,
         promo_code,
-        offer_id
+        offer_id,
+        deviceId = null
     } = payload;
 
     const totalAmount = parseFloat(price) * parseInt(qty);
@@ -691,7 +692,7 @@ export const placeGiftCardOrderFlow = async (userId, payload) => {
     if (paymentTypeInt === GIFT_CARD_ORDER_PAYMENT_TYPE.WALLET_ONLY || paymentTypeInt === GIFT_CARD_ORDER_PAYMENT_TYPE.SPLIT_PAYMENT) {
         const wallet = await getOrCreateWallet(userId);
         const availBalance = parseFloat(wallet.balance) || 0;
-        await assertWalletDailyOtpVerified(userId, availBalance);
+        await assertWalletDailyOtpVerified(userId, availBalance, deviceId);
         if (paymentTypeInt === GIFT_CARD_ORDER_PAYMENT_TYPE.WALLET_ONLY && availBalance < payableAmount) {
             throw {
                 message: `Insufficient wallet balance. Required: ₹${payableAmount.toFixed(2)}, Available: ₹${availBalance.toFixed(2)}`,

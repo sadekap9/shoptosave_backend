@@ -9,6 +9,14 @@ import { DUMMY_USER } from '../../config/constant/constant.js';
 
 // Secure In-Memory Cache to store OTP metadata (hash, attempts, expiry) without modifying DB schema
 const secureOtpCache = new Map();
+const admin2faOtpCache = new Map();
+
+const maskEmailAddress = (email = '') => {
+    const [local, domain] = String(email).split('@');
+    if (!domain) return email;
+    const prefix = local.slice(0, 2);
+    return `${prefix}${'*'.repeat(Math.max(1, local.length - 2))}@${domain}`;
+};
 
 /**
  * Helper to hash OTP using SHA-256
@@ -874,9 +882,99 @@ export const adminLoginService = async (data, meta) => {
             };
         }
 
-        // Generate JWT Tokens
+        // 2FA Step: Generate and email 6-digit OTP
+        const otp = String(Math.floor(100000 + Math.random() * 900000));
+        admin2faOtpCache.set(normalizedEmail, {
+            userId: user.id,
+            email: user.email,
+            otpHash: hashOTP(otp),
+            createdAt: Date.now(),
+            expiresAt: Date.now() + 5 * 60 * 1000,
+            attempts: 0
+        });
+
+        await sendEmailOTP(user.email, otp, 'Shop2Save Admin - 2FA Login OTP');
+
+        return {
+            success: true,
+            statusCode: 200,
+            message: 'Verification OTP sent to your email address',
+            data: {
+                requires_2fa: true,
+                email: user.email,
+                masked_email: maskEmailAddress(user.email),
+                expires_in_seconds: 300
+            }
+        };
+
+    } catch (error) {
+        logger.error('AdminLogin Service Error', { error: error.message });
+        return {
+            success: false,
+            statusCode: 500,
+            message: 'Error during admin login authentication'
+        };
+    }
+};
+
+/**
+ * Verify Admin 2FA Email OTP and issue JWT session
+ */
+export const adminVerify2faOtpService = async ({ email, otp }, meta) => {
+    const normalizedEmail = String(email || '').toLowerCase().trim();
+    const { ip_address, device_token, platform, device_name } = meta;
+
+    const cached = admin2faOtpCache.get(normalizedEmail);
+    if (!cached) {
+        return {
+            success: false,
+            statusCode: 400,
+            message: 'No pending login verification found. Please sign in again.'
+        };
+    }
+
+    if (Date.now() > cached.expiresAt) {
+        admin2faOtpCache.delete(normalizedEmail);
+        return {
+            success: false,
+            statusCode: 400,
+            message: 'OTP has expired. Please request a new OTP or sign in again.'
+        };
+    }
+
+    if (cached.attempts >= 5) {
+        admin2faOtpCache.delete(normalizedEmail);
+        return {
+            success: false,
+            statusCode: 429,
+            message: 'Too many invalid OTP attempts. Please sign in again.'
+        };
+    }
+
+    if (hashOTP(String(otp).trim()) !== cached.otpHash) {
+        cached.attempts += 1;
+        const remaining = Math.max(0, 5 - cached.attempts);
+        return {
+            success: false,
+            statusCode: 400,
+            message: remaining > 0 ? `Invalid OTP. ${remaining} attempt(s) remaining.` : 'Too many invalid OTP attempts. Please sign in again.'
+        };
+    }
+
+    admin2faOtpCache.delete(normalizedEmail);
+
+    try {
+        const users = await executeQuery('SELECT * FROM user_master WHERE id = ? LIMIT 1', [cached.userId]);
+        if (users.length === 0) {
+            return { success: false, statusCode: 404, message: 'Admin user not found.' };
+        }
+        const user = users[0];
+        if (user.is_active === 0) {
+            return { success: false, statusCode: 403, message: 'Your account is inactive. Please contact support.' };
+        }
+
         const accessToken = jwt.sign(
-            { id: user.id, phone: user.role === 1 || user.role === 2 ? '' : user.phone, role: user.role, email: user.email }, // Wait, let's keep original payload
+            { id: user.id, phone: user.role === 1 || user.role === 2 ? '' : user.phone, role: user.role, email: user.email },
             process.env.JWT_SECRET,
             { expiresIn: '1h' }
         );
@@ -889,14 +987,11 @@ export const adminLoginService = async (data, meta) => {
 
         const tokenExpiry = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
-        // Create Session
         await executeQuery(
             `INSERT INTO session_master (user_id, access_token, refresh_token, device_token, device_name, platform, ip_address, expires_at) 
              VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
             [user.id, accessToken, refreshToken, device_token || null, device_name || null, platform || 'w', ip_address, tokenExpiry]
         );
-
-
 
         return {
             success: true,
@@ -915,15 +1010,58 @@ export const adminLoginService = async (data, meta) => {
                 }
             }
         };
-
     } catch (error) {
-        logger.error('AdminLogin Service Error', { error: error.message });
+        logger.error('AdminVerify2faOtp Service Error', { error: error.message });
         return {
             success: false,
             statusCode: 500,
-            message: 'Error during admin login authentication'
+            message: 'Error verifying admin OTP'
         };
     }
+};
+
+/**
+ * Resend Admin 2FA Email OTP
+ */
+export const adminResend2faOtpService = async ({ email }) => {
+    const normalizedEmail = String(email || '').toLowerCase().trim();
+    const cached = admin2faOtpCache.get(normalizedEmail);
+
+    if (!cached) {
+        return {
+            success: false,
+            statusCode: 400,
+            message: 'Session expired. Please enter your email and password again.'
+        };
+    }
+
+    const elapsedSec = (Date.now() - cached.createdAt) / 1000;
+    if (elapsedSec < 30) {
+        const waitSec = Math.ceil(30 - elapsedSec);
+        return {
+            success: false,
+            statusCode: 429,
+            message: `Please wait ${waitSec}s before requesting another OTP.`
+        };
+    }
+
+    const otp = String(Math.floor(100000 + Math.random() * 900000));
+    cached.otpHash = hashOTP(otp);
+    cached.createdAt = Date.now();
+    cached.expiresAt = Date.now() + 5 * 60 * 1000;
+    cached.attempts = 0;
+
+    await sendEmailOTP(cached.email, otp, 'Shop2Save Admin - 2FA Login OTP');
+
+    return {
+        success: true,
+        statusCode: 200,
+        message: 'A new verification OTP has been sent to your email.',
+        data: {
+            masked_email: maskEmailAddress(cached.email),
+            expires_in_seconds: 300
+        }
+    };
 };
 
 const forgotPinSuccessCache = new Map();

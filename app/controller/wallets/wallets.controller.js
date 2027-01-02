@@ -201,7 +201,8 @@ export const getTransactionHistory = async (req, res) => {
 export const getSecurityStatus = async (req, res) => {
     try {
         const userId = req.user.id;
-        const status = await walletDailyOtpService.getWalletSecurityStatusService(userId);
+        const deviceId = req.headers['x-device-id'] || null;
+        const status = await walletDailyOtpService.getWalletSecurityStatusService(userId, deviceId);
         return res.status(200).json({
             success: true,
             errors: [],
@@ -223,7 +224,8 @@ export const getSecurityStatus = async (req, res) => {
 export const sendDailyOtp = async (req, res) => {
     try {
         const userId = req.user.id;
-        const response = await walletDailyOtpService.sendWalletDailyOtpService(userId);
+        const deviceId = req.headers['x-device-id'] || null;
+        const response = await walletDailyOtpService.sendWalletDailyOtpService(userId, deviceId);
         if (!response.success) {
             return res.status(response.statusCode).json({
                 success: false,
@@ -253,7 +255,7 @@ export const verifyDailyOtp = async (req, res) => {
     try {
         const userId = req.user.id;
         const { otp } = req.validatedData || req.body;
-        const response = await walletDailyOtpService.verifyWalletDailyOtpService(userId, otp);
+        const response = await walletDailyOtpService.verifyWalletDailyOtpService(userId, otp, req.headers['x-device-id'] || null);
         if (!response.success) {
             return res.status(response.statusCode).json({
                 success: false,
